@@ -53,14 +53,14 @@ def slug(text: str) -> str:
 def _cached(conn, task: str, payload: dict, compute):
     """AI facts are stored with provenance: task, prompt version, model, input hash."""
     version = PROMPT_VERSIONS[task]
-    key = hashlib.sha256(dumps(payload).encode()).hexdigest()[:16]
+    model = "fake" if provider() == "fake" else config.LLM_EXTRACTION_MODEL
+    key = hashlib.sha256(dumps({"model": model, **payload}).encode()).hexdigest()[:16]  # new model -> new facts
     row = conn.execute(
         "SELECT output FROM ai_fact WHERE task=? AND prompt_version=? AND input_hash=?", (task, version, key)
     ).fetchone()
     if row:
         return loads(row["output"])
     out = compute()
-    model = "fake" if provider() == "fake" else config.LLM_EXTRACTION_MODEL
     conn.execute(
         "INSERT OR REPLACE INTO ai_fact VALUES (?,?,?,?,?,?)", (task, version, key, model, dumps(out), now())
     )

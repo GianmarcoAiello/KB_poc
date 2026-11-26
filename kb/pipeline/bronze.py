@@ -1,8 +1,9 @@
 """BRONZE — store exactly what each source sent, as immutable envelopes.
 
-No business logic here. The writer is idempotent on
-(source, object, source_id, content_hash, op), so re-running ingestion or
-receiving duplicate events never creates duplicates (D-011).
+No business logic here. The writer is idempotent: an event identical (same
+content hash and op) to the record's *latest* envelope is skipped, so re-running
+ingestion or receiving duplicate events never creates duplicates (D-011). Only the
+latest envelope counts, so A -> B -> A and delete -> re-create are kept as changes.
 """
 
 from __future__ import annotations
@@ -25,12 +26,16 @@ def ingest(conn, run_id: str, connectors: list[SnapshotDiffConnector]) -> list[i
             )
         }
         for ev in conn_.changes(seen):
-            cur = conn.execute(
-                "INSERT OR IGNORE INTO bronze (source, object, source_id, op, extracted_at, content_hash, acl_raw, payload)"
-                " VALUES (?,?,?,?,?,?,?,?)",
-                (ev.source, ev.object, ev.source_id, ev.op, now(), ev.content_hash, dumps(ev.acl_raw), dumps(ev.payload)),
-            )
-            if cur.rowcount:
+            last = conn.execute(
+                "SELECT content_hash, op FROM bronze WHERE source=? AND object=? AND source_id=? ORDER BY seq DESC LIMIT 1",
+                (ev.source, ev.object, ev.source_id)).fetchone()
+            duplicate = last is not None and (last["content_hash"], last["op"] == "delete") == (ev.content_hash, ev.op == "delete")
+            if not duplicate:
+                cur = conn.execute(
+                    "INSERT INTO bronze (source, object, source_id, op, extracted_at, content_hash, acl_raw, payload)"
+                    " VALUES (?,?,?,?,?,?,?,?)",
+                    (ev.source, ev.object, ev.source_id, ev.op, now(), ev.content_hash, dumps(ev.acl_raw), dumps(ev.payload)),
+                )
                 written.append(cur.lastrowid)
                 log_event(conn, run_id, "bronze", f"{ev.source}:{ev.object}:{ev.source_id}", ev.op,
                           f"hash={ev.content_hash}")

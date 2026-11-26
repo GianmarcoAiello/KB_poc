@@ -204,8 +204,10 @@ The gateway exposes MCP, plus a REST equivalent. Tool families:
 | Objects | `get_object`, `neighbors`, `find_objects` | Gold / object view |
 | Metrics | `metric(name, by, filters)` | Governed metric definitions |
 | Search | `search(query, types)` | Text index; hybrid in production, BM25 in the POC |
-| Live read | `live_get(source, id)` | Connector `get`, rate-limited |
+| Live read | `live_get(object_id)` | Gold lineage → connector `get` → silver normalizer, rate-limited |
 | Actions | `propose(action_type, params)` | Action gateway |
+
+The set is **small and fixed** (D-093). Tools are generic over the ontology, never one per object type or per question. An action type is a config entry: target MCP tool, argument mapping, approver group, fields to verify. So adding a source or an action does not add gateway code. Custom code grows only with sources (connector and normalizer) and with governed metrics.
 
 Each agent **sees only the tools its scope allows**. This limits the blast radius of prompt injection. Every response carries `version`, `as_of` and `stale_data_warning`.
 
@@ -347,7 +349,7 @@ From this trace we can replay *what the agent knew when it acted*.
 **Concrete instance in the POC:** the [`tests/`](../tests) suite runs offline and is a miniature of these gates:
 - `test_policy.py`: persona leak matrix, masking, search ACL, agent scope, audit
 - `test_pipeline.py`: SCD2 history, lineage, idempotency, delete purge, contract quarantine
-- `test_actions_and_agent.py`: deny, approver rights, idempotency, verify-then-act, pause/resume, memory
+- `test_actions_and_agent.py`: deny, approver rights, separation of duties, execute scope, at-most-once, idempotency, verify-then-act, pause/resume, memory
 
 ---
 

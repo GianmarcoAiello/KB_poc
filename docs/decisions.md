@@ -298,6 +298,20 @@ The write-up describes the process as it actually happened:
 ### D-092 · Order of work — Accepted
 `decisions.md` → doc skeleton + diagrams → POC → the doc sections that reference the POC → AI-SDLC write-up.
 
+### D-093 · Generic tools, declarative action types — Accepted
+**Context.** The review flagged `live_get_epic`, a tool for one object type. With dozens of sources and object types, one hand-written function per object or per action cannot scale.
+**Decision.**
+- The gateway exposes a small, fixed set of *generic* tools over the ontology: `get_object`, `neighbors`, `search`, governed metrics, `live_get(object_id)`, `propose_action(type, params)`.
+- `live_get` works for any object: gold lineage → source record → connector registry → the same silver normalizer → the same policy.
+- An action type is a config entry: required groups, approval level, approver group, target MCP tool with an argument mapping, fields to verify, link that must be confirmed. The gateway runs every action through the same path: policy, approval, claim, verify, call, audit.
+- The agent picks among these few tools. It never needs a new tool per object type.
+- Writes go to the target system's own MCP server (vendor or community), called by the gateway on behalf of the user. No connector-specific write code.
+**Custom code is limited to:** one connector per source (read side: `list_ids/get/acl/changes`), one silver normalizer per source object, ontology builders for cross-source links, and governed metric definitions. These scale with sources and with the business concepts that need a governed definition, not with questions or use cases.
+**Rejected.** Exposing each vendor MCP server directly to agents (it bypasses the source ACL ∩ agent scope check, verify-then-act, and a single audit). Code-generated tools per object type (the tool list grows and tool choice gets worse).
+
+### D-094 · Separation of duties on approvals — Accepted
+An action's requester can never approve it. `execute_action` is limited to the run that proposed it, and the requester's rights are re-checked at execution. Execution claims the action atomically (`approved → executing`), so writes are at most once. Denials are committed to the audit before the error is raised.
+
 ---
 
 ## 10. Risk register (seed)

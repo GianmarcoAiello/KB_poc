@@ -6,3 +6,5 @@ delete_detection: [id_snapshot_diff]
 permissions: { extractable: true, model: "project permission scheme" }
 freshness_tier: 5m
 sensitivity_default: internal
+required_fields:          # checked in silver; violations are quarantined
+  Issue: [key, issue_type, summary, status, priority, updated]

@@ -30,7 +30,30 @@ The main tool was Claude Code (agentic coding in the terminal and desktop app), 
 
 ## 5. Review
 - The human reviews the critical paths: `kb/gateway/policy.py`, `kb/gateway/service.py` (actions), and `kb/pipeline/views.py` (lineage).
-- An automated code-review pass runs before submission. `TODO`: record its findings here.
+- An automated code-review pass ran before submission. A subagent on a **different model** (Sonnet) reviewed the POC read-only against the invariants in `design.md`. The builder checked every finding against the code before fixing it. Each fix has a regression test (32 tests in total, up from 18).
+
+| # | Finding | Verdict | Fix |
+|---|---|---|---|
+| 1 | Requester could approve their own action (PM held both `product` and `roadmap-approvers`); approval `level` was never read | Real | Separation of duties in `check_approver`; new persona Head of Product as approver; `level: auto` honoured |
+| 2 | `execute_action` had no authorization and no claim step: any caller with an `action_id` could execute it, and two concurrent calls wrote twice | Real | `check_execute` (only the proposing run, rights re-checked); atomic `approved → executing` claim, so writes are at most once; target failures recorded as `failed` |
+| 3 | Denied calls were not in the audit: the deny row was written, then rolled back by the exception | Real (confirmed by reading `session()`) | Denials are committed before raising |
+| 4 | Bronze dedup on `(hash, op)` across all history dropped a delete → re-create | Real. The A→B→A case was only partly real: the original was a `create`, so the old unique key let it through | Dedup only against the record's *latest* envelope |
+| 5 | `feature_demand` leaked the linked epic and doc of a visible deal without checking their ACL | Real | Linked objects policy-checked; `epic_hidden` rows are not reported as gaps (avoids duplicate-epic proposals) |
+| 6 | `neighbors` could probe invisible objects; `live_get_epic` returned the raw record without ACL or masking | Real | `neighbors` checks the anchor first; replaced by a generic `live_get` that enforces the live ACL and masking |
+| 7 | `agent=""` over MCP was treated as human direct access | Real | MCP callers are always agents; an empty name is an unknown agent |
+| 8 | `search` applied `LIMIT 50` before the ACL filter | Real | Filter while iterating, stop at `limit` |
+| 9 | Agent `execute` node held a write transaction across gateway calls (possible "database is locked") | Plausible, not reproduced | Memory written after all gateway calls |
+| 10 | Tombstones copied free text forward; account rename minted a new Customer id | Real | Tombstones drop free-text columns; Customer id stable per CRM account |
+| 11 | Contract YAMLs never loaded; a missing field aborted the whole run; PII reached gold unmasked | Real | `required_fields` in contracts checked in silver; malformed records quarantined; PII redacted before gold and before the LLM |
+| 12 | LLM cache key ignored the model; epic key collision after a delete; replayed proposals not audited | Real | Model in cache key; key = max+1; replay audited |
+
+Accepted as POC limits and documented rather than fixed:
+- Identity is self-asserted over MCP (production uses a validated token).
+- Masked callers can still see the order of the demand ranking.
+- The demo UI panels (lineage, audit) are unauthenticated admin views.
+- Bronze keeps raw payloads (erasure is handled under D-051).
+- An action stuck in `executing` after a crash needs reconciliation against the target.
+- `assign_feature_request` is keyed on the whole catalogue, so it recomputes when the catalogue grows.
 
 ## 6. What the AI got wrong, and how it was caught
 | # | Mistake | Caught by | Fix |

@@ -89,8 +89,8 @@ def set_epic_priority(key: str, priority: str) -> None:
 
 def create_epic(summary: str, description: str, priority: str, labels: str = "") -> str:
     with jira_conn() as c:
-        n = c.execute("SELECT COUNT(*) FROM issue").fetchone()[0]
-        key = f"PROD-{400 + n}"
+        nums = [int(r[0].split("-")[1]) for r in c.execute("SELECT key FROM issue WHERE key LIKE 'PROD-%'")]
+        key = f"PROD-{max([399, *nums]) + 1}"  # max+1, not count: no collision after a delete
         c.execute(
             "INSERT INTO issue VALUES (?, 'PROD', 'Epic', ?, ?, 'Backlog', ?, ?, ?)",
             (key, summary, description, priority, labels, _ts()),

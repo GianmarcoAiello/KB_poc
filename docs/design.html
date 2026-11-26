@@ -530,8 +530,8 @@ sensitivity_default: internal
 </tr>
 <tr>
 <td>Live read</td>
-<td><code>live_get(source, id)</code></td>
-<td>Connector <code>get</code>, rate-limited</td>
+<td><code>live_get(object_id)</code></td>
+<td>Gold lineage → connector <code>get</code> → silver normalizer, rate-limited</td>
 </tr>
 <tr>
 <td>Actions</td>
@@ -540,6 +540,7 @@ sensitivity_default: internal
 </tr>
 </tbody>
 </table>
+<p>The set is <strong>small and fixed</strong> (D-093). Tools are generic over the ontology, never one per object type or per question. An action type is a config entry: target MCP tool, argument mapping, approver group, fields to verify. So adding a source or an action does not add gateway code. Custom code grows only with sources (connector and normalizer) and with governed metrics.</p>
 <p>Each agent <strong>sees only the tools its scope allows</strong>. This limits the blast radius of prompt injection. Every response carries <code>version</code>, <code>as_of</code> and <code>stale_data_warning</code>.</p>
 <h3>5.2 Authorization (D-031)</h3>
 <pre><code>effective_permission = source_ACL  ∩  attribute_overlay (sensitivity, PII, region)  ∩  agent_scope
@@ -910,7 +911,7 @@ sensitivity_default: internal
 <ul>
 <li><code>test_policy.py</code>: persona leak matrix, masking, search ACL, agent scope, audit</li>
 <li><code>test_pipeline.py</code>: SCD2 history, lineage, idempotency, delete purge, contract quarantine</li>
-<li><code>test_actions_and_agent.py</code>: deny, approver rights, idempotency, verify-then-act, pause/resume, memory</li>
+<li><code>test_actions_and_agent.py</code>: deny, approver rights, separation of duties, execute scope, at-most-once, idempotency, verify-then-act, pause/resume, memory</li>
 </ul>
 <hr />
 <h2><span class="num">10</span>Scenarios</h2>

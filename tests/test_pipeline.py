@@ -64,3 +64,47 @@ def test_contract_violation_is_quarantined_not_loaded():
     run_pipeline()
     assert q("SELECT action FROM pipeline_event WHERE key LIKE '%006A1' AND layer='silver' ORDER BY seq DESC")[0]["action"] == "quarantined"
     assert q("SELECT max(version) v FROM silver_crm_opportunity WHERE source_id='006A1'")[0]["v"] == 1
+
+
+# ── Regression tests from the code review (docs/ai-sdlc.md §5) ──────────────
+def test_revert_to_an_earlier_value_is_not_dropped():
+    path = mutate.LIVE_SOURCES / "crm" / "opportunities.json"
+    original = path.read_text()
+    mutate.set_deal_amount("006A1", 90000); run_pipeline()
+    path.write_text(original); run_pipeline()                       # back to the exact original content hash
+    assert q("SELECT amount_eur FROM silver_crm_opportunity WHERE source_id='006A1' AND valid_to IS NULL")[0]["amount_eur"] == 120000
+
+
+def test_delete_then_recreate_restores_the_record():
+    path = mutate.LIVE_SOURCES / "crm" / "opportunities.json"
+    original = path.read_text()
+    mutate.delete_deal("006A1"); run_pipeline()
+    path.write_text(original); run_pipeline()
+    assert q("SELECT is_deleted FROM gold_object WHERE object_id='deal:006A1'")[0]["is_deleted"] == 0
+
+
+def test_tombstone_drops_free_text():
+    mutate.delete_deal("006A1"); run_pipeline()
+    row = q("SELECT note_text, amount_eur FROM silver_crm_opportunity WHERE source_id='006A1' AND valid_to IS NULL")[0]
+    assert row["note_text"] is None and row["amount_eur"] == 120000
+
+
+def test_missing_required_field_is_quarantined_without_aborting_the_run():
+    path = mutate.LIVE_SOURCES / "crm" / "opportunities.json"
+    opps = json.loads(path.read_text())
+    del opps[0]["StageName"]
+    opps[1]["Amount"] = "99999"
+    path.write_text(json.dumps(opps))
+    run_pipeline()
+    assert q(f"SELECT action FROM pipeline_event WHERE key LIKE '%{opps[0]['Id']}' AND layer='silver' ORDER BY seq DESC")[0]["action"] == "quarantined"
+    assert q(f"SELECT max(version) v FROM silver_crm_opportunity WHERE source_id='{opps[1]['Id']}'")[0]["v"] == 2
+
+
+def test_pii_is_redacted_before_gold():
+    path = mutate.LIVE_SOURCES / "crm" / "opportunities.json"
+    opps = json.loads(path.read_text())
+    opps[0]["Notes__c"] = "Need SSO, call jane.doe@bolt.example or +44 20 7946 0958"
+    path.write_text(json.dumps(opps))
+    run_pipeline()
+    note = json.loads(q("SELECT props FROM gold_object WHERE object_id='deal:006A1'")[0]["props"])["note_text"]
+    assert "@" not in note and "7946" not in note and "[email]" in note

@@ -114,3 +114,8 @@ class WikiDocConnector(SnapshotDiffConnector):
 
 
 ALL_CONNECTORS = [CrmAccountConnector(), CrmOpportunityConnector(), JiraIssueConnector(), WikiDocConnector()]
+
+
+# Registry used by the gateway's generic live read-through: (source, object) -> connector.
+CONNECTORS = {(c.source, c.object): c for c in (CrmAccountConnector, CrmOpportunityConnector,
+                                                  JiraIssueConnector, WikiDocConnector)}
