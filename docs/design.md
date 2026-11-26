@@ -1,7 +1,7 @@
 # Agent-Ready Knowledge Platform — Design Document
 
 > ShopFully & Flipp · AI Engineer take-home · Deliverable 1
-> Status: **draft v0.2** (POC built; see [README](../README.md)). Decision IDs (`D-xxx`) refer to [decisions.md](decisions.md).
+> Status: **v1.0** (POC: see [README](../README.md); styled PDF: `docs/design.pdf`, built with `uv run python docs/build_doc.py`). Decision IDs (`D-xxx`) refer to [decisions.md](decisions.md).
 
 ---
 
@@ -51,54 +51,7 @@ The **Known** column comes from the brief. The **Assumed** column holds our own 
 
 ### 2.1 Overview
 
-```mermaid
-flowchart TB
-  subgraph SRC["Source systems (department-owned)"]
-    S1["Sales · CRM"]
-    S2["Engineering · Jira, Git"]
-    S3["Product · Docs, PRDs"]
-    S4["HR, Finance, Legal, …"]
-  end
-
-  CONN["Connectors & change capture<br/>changes · get · acl · list_ids<br/>source contract per source"]
-
-  subgraph DP["Data plane"]
-    B["Bronze<br/>raw, immutable"] --> SV["Silver<br/>per source, clean, typed, history"]
-    SV --> G["Gold = Ontology<br/>objects + links, resolved, permissions"]
-    G --> V["Serving views<br/>object lookup · metrics · search"]
-    AIP["AI enrichment (pipeline)<br/>fact extraction · entity resolution"] -.-> G
-    LIN["Lineage<br/>(source_id, version)"] -.-> V
-  end
-
-  subgraph AL["Access layer — MCP gateway"]
-    POL["Identity & policy<br/>user ∩ agent scope"]
-    RT["Read tools<br/>objects · metrics · search · live read"]
-    AG["Action gateway<br/>validate · approve · verify · act"]
-  end
-
-  subgraph RTM["Agent runtime (reference consumer)"]
-    AGT["Agents<br/>LangGraph or any framework"]
-    MEM["Run state & memory<br/>checkpoints, resumable"]
-    HITL["Approval inbox"]
-  end
-
-  subgraph X["Cross-cutting"]
-    AUD["Audit log"]
-    EVAL["Eval & monitoring"]
-    GOV["Governance<br/>owners, contracts"]
-  end
-
-  S1 & S2 & S3 & S4 --> CONN --> B
-  V --> RT
-  POL --- RT
-  POL --- AG
-  AGT <--> RT
-  AGT <--> AG
-  AGT --- MEM
-  AG --- HITL
-  AG -. "verify-then-act, writes (MCP)" .-> SRC
-  RT -. "live read-through" .-> SRC
-```
+![Architecture overview](figures/architecture.svg)
 
 ### 2.2 Components and responsibilities
 
@@ -211,27 +164,7 @@ The sources describe the same need with different words, in different systems, w
 |---|---|---|
 | "Need SSO for 400 store managers" · "SAML login required by IT" · lost: "no single sign-on" | Epic PROD-311 "SAML/OIDC federation", Backlog, P3 | PRD-77 "Enterprise Identity – retailer SSO", approved |
 
-```mermaid
-flowchart LR
-  subgraph BR["Bronze"]
-    b1["CRM opp JSON<br/>Amount '90000' GBP<br/>Notes 'SAML login…'"]
-  end
-  subgraph SI["Silver"]
-    s1["crm_opportunity<br/>amount_eur 105300 · stage PROPOSAL p=0.3<br/>acl sales-uk · valid_from/to"]
-  end
-  subgraph GO["Gold (ontology)"]
-    g1["Deal 006A2"] -->|for| g2["Customer cust:bolt"]
-    g1 -->|signals| g3["FeatureRequest fr:enterprise-sso"]
-    g4["Epic PROD-311"] -->|implements 0.93| g3
-    g5["Doc PRD-77"] -->|describes| g3
-  end
-  subgraph VW["Serving views"]
-    v1["feature_demand<br/>€103.6k weighted · €60k lost · 3 customers"]
-    v2["roadmap_gaps<br/>under-prioritized · unplanned"]
-  end
-  b1 --> s1 --> g1
-  g3 --> v1 --> v2
-```
+![One deal through the layers](figures/transformation.svg)
 
 **Gold transforms, in order:**
 1. **Customer resolution.** The CRM account, a Jira label and a PRD mention resolve to one `Customer`, using deterministic keys first and then fuzzy or LLM matching with a confidence score.
@@ -289,21 +222,7 @@ effective_permission = source_ACL  ∩  attribute_overlay (sensitivity, PII, reg
 
 ### 5.3 Actions and human-in-the-loop (D-032, D-033)
 
-```mermaid
-stateDiagram-v2
-  [*] --> Proposed: agent.propose(action)
-  Proposed --> Denied: policy deny
-  Proposed --> Approved: auto level
-  Proposed --> PendingApproval: approval level
-  PendingApproval --> Rejected: human rejects
-  PendingApproval --> Approved: human approves
-  Approved --> Aborted: verify-then-act finds source changed
-  Approved --> Executed: execute via MCP (idempotent)
-  Executed --> [*]
-  Denied --> [*]
-  Rejected --> [*]
-  Aborted --> [*]
-```
+![Action lifecycle](figures/action_lifecycle.svg)
 
 - **Two approval levels.** *Automatic* covers reads and reversible internal actions; the user is notified and gets an undo window. *Approval required* covers anything external, material, sensitive or irreversible.
 - Domain owners set the level for each action type. Policy can raise a level at runtime but never lower it.
@@ -484,10 +403,6 @@ From this trace we can replay *what the agent knew when it acted*.
 | `audit` table | Append-only audit store + tracing (e.g. MLflow) |
 | `pytest` gates | CI gates + online monitoring |
 
-**Simplifications that do not change the architecture:**
-- Personas instead of tokens.
-- One change-detection method.
-- In-process MCP.
-- A single SQLite file.
+**Simplifications that do not change the architecture:** personas instead of tokens, one change-detection method, in-process MCP, a single SQLite file.
 
 **Simplifications that do:** none intended. Every production component has a POC counterpart with the same interface.

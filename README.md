@@ -2,7 +2,7 @@
 
 ShopFully & Flipp · AI Engineer take-home.
 
-- **Deliverable 1, the design document:** [docs/design.md](docs/design.md). The decision log behind it is in [docs/decisions.md](docs/decisions.md).
+- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (styled, A4), generated from [docs/design.md](docs/design.md) with `uv run python docs/build_doc.py`. The decision log behind it is in [docs/decisions.md](docs/decisions.md).
 - **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
 - **How AI was used to build it:** [docs/ai-sdlc.md](docs/ai-sdlc.md).
 

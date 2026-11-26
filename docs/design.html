@@ -1,0 +1,1075 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent-ready knowledge platform — design document</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --navy:#15173d; --purple:#5b3cf5; --pink:#ff4f79; --lav:#f1effd; --lav2:#e6e2fc;
+          --rose:#fff0f3; --ink:#1d1d2b; --muted:#6b6b80; --line:#e3e1f0; }
+  @page { size: A4; margin: 18mm 16mm 20mm 16mm;
+          @bottom-left { content: "Agent-ready knowledge platform · Design document"; font: 8pt Poppins, sans-serif; color: #6b6b80; }
+          @bottom-right { content: counter(page); font: 8pt Poppins, sans-serif; color: #6b6b80; } }
+  @page :first { margin: 0; @bottom-left { content: none; } @bottom-right { content: none; } }
+  * { box-sizing: border-box; }
+  html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 10pt/1.55 Poppins, system-ui, sans-serif; }
+  .cover { position: relative; overflow: hidden; background: var(--navy); color: #fff; height: 297mm;
+           padding: 34mm 22mm; page-break-after: always; }
+  .cover .circle { position: absolute; border-radius: 50%; }
+  .cover .c1 { width: 150mm; height: 150mm; background: var(--purple); right: -55mm; top: -70mm; }
+  .cover .c2 { width: 26mm; height: 26mm; background: var(--pink); right: 34mm; top: 62mm; }
+  .cover .c3 { width: 90mm; height: 90mm; border: 1.5mm solid rgba(255,255,255,.12); left: -30mm; bottom: -30mm; }
+  .cover .brand { font-weight: 600; font-size: 13pt; letter-spacing: .01em; position: relative; }
+  .cover h1 { position: relative; font-size: 30pt; line-height: 1.15; margin: 70mm 0 6mm; font-weight: 700; max-width: 150mm; }
+  .cover .sub { position: relative; font-size: 13pt; opacity: .85; max-width: 140mm; }
+  .cover .pill { position: relative; display: inline-block; margin-top: 10mm; background: var(--pink); padding: 2.5mm 6mm;
+                 border-radius: 8mm; font-size: 10pt; }
+  .cover .meta { position: absolute; left: 22mm; bottom: 26mm; font-size: 9pt; opacity: .75; }
+  .cover .ideas { position: relative; margin-top: 18mm; max-width: 150mm; }
+  .cover .ideas div { border-left: 1.2mm solid var(--pink); padding: 1.5mm 0 1.5mm 5mm; margin-bottom: 3mm; font-size: 10.5pt; }
+  main { max-width: 178mm; margin: 0 auto; }
+  h2 { font-size: 17pt; font-weight: 700; color: var(--navy); margin: 0 0 5mm; display: flex; align-items: center; gap: 4mm;
+        margin-top: 12mm; break-after: avoid; }
+  main > h2:first-child { margin-top: 0; }
+  h2 .num { flex: none; background: var(--purple); color: #fff; width: 10mm; height: 10mm; border-radius: 2mm;
+             display: inline-flex; align-items: center; justify-content: center; font-size: 12pt; }
+  h3 { font-size: 11.5pt; font-weight: 600; color: var(--navy); margin: 7mm 0 2mm; break-after: avoid; }
+  p, li { margin: 0 0 2mm; }
+  ul, ol { padding-left: 6mm; margin: 0 0 3mm; }
+  li::marker { color: var(--purple); }
+  strong { font-weight: 600; color: var(--navy); }
+  code { font-family: ui-monospace, Menlo, monospace; font-size: 8.5pt; background: var(--lav); color: #3a2a9e;
+          padding: .2mm 1.2mm; border-radius: 1mm; }
+  pre:not(.mermaid) { background: var(--lav); border-radius: 3mm; padding: 3mm 4mm; font-size: 8.5pt; overflow: hidden;
+                      white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; }
+  blockquote { margin: 3mm 0; background: var(--lav); border-left: 1.4mm solid var(--purple); padding: 3mm 5mm; border-radius: 0 3mm 3mm 0; }
+  blockquote p:last-child { margin: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 2mm 0 5mm; font-size: 8.6pt; }
+  thead { display: table-header-group; }
+  thead th strong { color: #fff; }
+  thead th { background: var(--purple); color: #fff; font-weight: 500; text-align: left; padding: 2mm 2.5mm; }
+  td { padding: 1.8mm 2.5mm; border-top: .3mm solid #fff; vertical-align: top; background: var(--lav); }
+  tr { break-inside: avoid; }
+  tbody tr:nth-child(even) td { background: var(--lav2); }
+  figure.diagram { margin: 3mm 0 6mm; padding: 4mm; border: .3mm solid var(--line); border-radius: 3mm; text-align: center;
+                   break-inside: avoid; }
+  figure.diagram svg { width: 100%; height: auto; max-height: 215mm; }
+  figure.diagram figcaption { font-size: 8pt; color: var(--muted); margin-top: 2mm; }
+  hr { display: none; }
+  .ref { color: var(--purple); }
+  @media screen { body { background: #f4f3fa; } main { background: #fff; padding: 14mm 16mm; margin: 8mm auto; border-radius: 4mm; }
+                   .cover { height: auto; min-height: 220mm; } h2 { margin-top: 12mm; } }
+</style>
+</head>
+<body>
+<section class="cover">
+  <div class="circle c1"></div><div class="circle c2"></div><div class="circle c3"></div>
+  <div class="brand">ShopFully &amp; Flipp</div>
+  <h1>Agent-ready knowledge platform</h1>
+  <div class="sub">Design document · AI Engineer take-home assignment · Deliverable 1</div>
+  <div class="pill">Knowledge for agents that act — accurate, current, authorized</div>
+  <div class="ideas">
+    <div>RAG is not the core: agents work on an ontology of objects, links and typed actions</div>
+    <div>AI in the pipeline produces facts with provenance; AI in the agent makes decisions</div>
+    <div>Permissions are checked on read and on write; every write is re-verified at the source</div>
+  </div>
+  <div class="meta">Gianmarco Aiello · 26 November 2026 · v1.0 · POC: github.com/GianmarcoAiello/KB_poc</div>
+</section>
+<main>
+<h2><span class="num">0</span>Summary</h2>
+<p><strong>Problem.</strong> A global company keeps its operational knowledge in many department-owned systems. These systems have no common schema and change continuously. The goal is AI agents that <strong>automate workflows across departments</strong>, and those agents need knowledge that is accurate, current and authorized <em>at the moment they act</em>.</p>
+<p><strong>Proposal in one paragraph.</strong> We ingest every source through one connector contract into a layered data plane: <strong>bronze → silver → gold → serving views</strong>. Gold is an <strong>ontology</strong>: typed business objects and links, resolved across departments, each carrying provenance and effective permissions. Agents never see the sources directly. They go through a single <strong>MCP gateway</strong> that offers read tools (objects, metrics, search, live read-through) and <strong>typed action types</strong>. A policy check runs on every call and computes <em>user ∩ agent scope</em>. Writes pass through an action gateway: it validates the action, requests human approval where needed, re-verifies the target against the source, executes, and audits. Lineage carries every change and delete forward through the layers, so the system maintains itself.</p>
+<p><strong>Three ideas this design defends:</strong></p>
+<ol>
+<li><strong>RAG is not the core.</strong> Workflow agents need objects, relations, state and permitted actions, so retrieval is one tool among several (§1).</li>
+<li><strong>AI in the pipeline produces facts with provenance; AI in the agent makes decisions on those facts</strong> (§4.3).</li>
+<li><strong>Authorization is enforced at read <em>and</em> at write, and every write is re-verified against the source at action time</strong> (§5).</li>
+</ol>
+<h3>0.1 Assumptions</h3>
+<p>The <strong>Known</strong> column comes from the brief. The <strong>Assumed</strong> column holds our own assumptions, and these are the starting point for discussion.</p>
+<table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>Known (brief)</th>
+<th>Assumed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Organization</td>
+<td>Global; departments own their sources</td>
+<td>500–1000 employees, 8–12 departments, one corporate IdP (SSO + SCIM)</td>
+</tr>
+<tr>
+<td>Sources</td>
+<td>Many, heterogeneous formats and access methods</td>
+<td>~40–80 sources: SaaS (CRM, ITSM, wiki, HRIS, ERP), internal DBs, file stores</td>
+</tr>
+<tr>
+<td>Volume</td>
+<td>—</td>
+<td>~5–20M records/docs, ~50–200 GB text, ~50–200k changes/day</td>
+</tr>
+<tr>
+<td>Change pattern</td>
+<td>Creates, edits and deletes daily, uncoordinated</td>
+<td>Some sources emit events, many only support polling, few report deletes</td>
+</tr>
+<tr>
+<td>Consumers</td>
+<td>Agents automating workflows; HR chatbot, roadmap agent</td>
+<td>10–30 production agents by year 2; ~50–300 agent queries/min at peak</td>
+</tr>
+<tr>
+<td>Freshness</td>
+<td>"Current at the moment they act"</td>
+<td>Tiered: &lt; 5 min for event-driven sources, 15 min–24 h for polled ones; live verification before writes</td>
+</tr>
+<tr>
+<td>Regulation</td>
+<td>—</td>
+<td>GDPR applies (EU staff and customers)</td>
+</tr>
+<tr>
+<td>Team</td>
+<td>—</td>
+<td>Small central platform team plus one domain data owner per department</td>
+</tr>
+<tr>
+<td>Platform</td>
+<td>—</td>
+<td>Cloud-hosted; the company runs or will adopt a lakehouse (see §7)</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2><span class="num">1</span>Critical reading of the brief</h2>
+<ul>
+<li><strong>"Knowledge base" suggests a document store plus Q&amp;A.</strong> The stated goal, though, is <em>workflow automation</em>. A workflow agent needs to know what a thing is, how it relates to other things, its current state, what it may do to it, and who must approve. Similarity search over chunks answers none of these. → The agent contract is an <strong>ontology plus action types</strong>, and retrieval is one capability inside it.</li>
+<li><strong>"Accurate, current and authorized at the moment they act"</strong> is three separate requirements:<ul>
+<li><em>accurate</em>: provenance plus entity-resolution confidence</li>
+<li><em>current</em>: per-source freshness, staleness flags, live verification before writes</li>
+<li><em>authorized</em>: source permissions ∩ agent scope, checked at both read and write</li>
+</ul>
+</li>
+<li><strong>"Maintains itself without manual intervention"</strong> cannot be fully true. Entity links with low confidence, breaking schema changes and ontology evolution all need human owners. The design keeps those interventions <strong>rare, routed and auditable</strong> rather than claiming they disappear.</li>
+<li><strong>Uniform freshness is not something we can promise</strong> over systems we don't own. We promise <em>declared</em> freshness per source, plus verification at action time.</li>
+<li><strong>Most of the difficulty is not AI.</strong> Permission extraction, delete detection and ownership dominate the risk (§11).</li>
+</ul>
+<hr />
+<h2><span class="num">2</span>Architecture</h2>
+<h3>2.1 Overview</h3>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 790" width="100%" role="img" font-family="Poppins, sans-serif">
+<title>Architecture overview</title>
+<defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#15173d" stroke-width="1.5"/></marker>
+<marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#ff4f79" stroke-width="1.5"/></marker></defs>
+<style>
+ .t{font-size:13px;font-weight:600;fill:#15173d} .s{font-size:11px;fill:#55556a} .h{font-size:13px;font-weight:600;fill:#15173d}
+ .src{fill:#f4f3f8;stroke:#8b8aa0;stroke-width:.8} .dp{fill:#f1effd;stroke:#5b3cf5;stroke-width:.9} .ag{fill:#fff0f3;stroke:#ff4f79;stroke-width:.9}
+ .x{fill:#f4f3f8;stroke:#8b8aa0;stroke-width:.8} .box{fill:none;stroke:#c9c1f7;stroke-width:.8;stroke-dasharray:4 4} .ln{stroke:#15173d;stroke-width:1;fill:none}
+</style>
+<!-- sources -->
+<g><rect class="src" x="90" y="20" width="122" height="54" rx="8"/><text class="t" x="151" y="42" text-anchor="middle">Sales</text><text class="s" x="151" y="60" text-anchor="middle">CRM, notes</text></g>
+<g><rect class="src" x="232" y="20" width="122" height="54" rx="8"/><text class="t" x="293" y="42" text-anchor="middle">Engineering</text><text class="s" x="293" y="60" text-anchor="middle">Jira, Git</text></g>
+<g><rect class="src" x="374" y="20" width="122" height="54" rx="8"/><text class="t" x="435" y="42" text-anchor="middle">Product</text><text class="s" x="435" y="60" text-anchor="middle">Docs, PRDs</text></g>
+<g><rect class="src" x="516" y="20" width="122" height="54" rx="8"/><text class="t" x="577" y="42" text-anchor="middle">Other depts</text><text class="s" x="577" y="60" text-anchor="middle">HR, Finance, …</text></g>
+<line class="ln" x1="151" y1="74" x2="151" y2="102" marker-end="url(#a1)"/><line class="ln" x1="293" y1="74" x2="293" y2="102" marker-end="url(#a1)"/>
+<line class="ln" x1="435" y1="74" x2="435" y2="102" marker-end="url(#a1)"/><line class="ln" x1="577" y1="74" x2="577" y2="102" marker-end="url(#a1)"/>
+<g><rect class="dp" x="90" y="106" width="548" height="54" rx="8"/><text class="t" x="364" y="128" text-anchor="middle">Connectors and change capture</text><text class="s" x="364" y="146" text-anchor="middle">changes · get · acl · list_ids — one contract per source (creates, updates, deletes, permissions)</text></g>
+<line class="ln" x1="364" y1="160" x2="364" y2="188" marker-end="url(#a1)"/>
+<!-- data plane -->
+<rect class="box" x="80" y="190" width="560" height="160" rx="14"/><text class="h" x="96" y="212">Data plane</text>
+<g><rect class="dp" x="96" y="226" width="124" height="66" rx="8"/><text class="t" x="158" y="252" text-anchor="middle">Bronze</text><text class="s" x="158" y="272" text-anchor="middle">raw, immutable</text></g>
+<g><rect class="dp" x="234" y="226" width="124" height="66" rx="8"/><text class="t" x="296" y="252" text-anchor="middle">Silver</text><text class="s" x="296" y="272" text-anchor="middle">typed, history, ACL</text></g>
+<g><rect class="dp" x="372" y="226" width="124" height="66" rx="8" stroke-width="1.6"/><text class="t" x="434" y="252" text-anchor="middle">Gold = ontology</text><text class="s" x="434" y="272" text-anchor="middle">objects, links, AI facts</text></g>
+<g><rect class="dp" x="510" y="226" width="124" height="66" rx="8"/><text class="t" x="572" y="252" text-anchor="middle">Serving views</text><text class="s" x="572" y="272" text-anchor="middle">objects, metrics, search</text></g>
+<line class="ln" x1="220" y1="259" x2="232" y2="259" marker-end="url(#a1)"/><line class="ln" x1="358" y1="259" x2="370" y2="259" marker-end="url(#a1)"/><line class="ln" x1="496" y1="259" x2="508" y2="259" marker-end="url(#a1)"/>
+<text class="s" x="364" y="326" text-anchor="middle">↻ lineage (source_id, version) drives incremental recompute and delete purge</text>
+<line class="ln" x1="572" y1="292" x2="572" y2="398" marker-end="url(#a1)"/>
+<!-- access layer -->
+<rect class="box" x="80" y="370" width="560" height="122" rx="14"/><text class="h" x="96" y="392">Access layer — MCP gateway</text>
+<g><rect class="ag" x="96" y="402" width="180" height="70" rx="8"/><text class="t" x="186" y="428" text-anchor="middle">Action gateway</text><text class="s" x="186" y="448" text-anchor="middle">approve · verify · act</text></g>
+<g><rect class="ag" x="292" y="402" width="164" height="70" rx="8"/><text class="t" x="374" y="428" text-anchor="middle">Identity and policy</text><text class="s" x="374" y="448" text-anchor="middle">source ACL ∩ agent scope</text></g>
+<g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · metrics · search</text></g>
+<path d="M96 437 L62 437 L62 47 L88 47" fill="none" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a2)"/>
+<line class="ln" x1="364" y1="494" x2="364" y2="520" marker-start="url(#a1)" marker-end="url(#a1)"/>
+<!-- runtime -->
+<rect class="box" x="80" y="522" width="560" height="122" rx="14"/><text class="h" x="96" y="544">Agent runtime (reference consumer)</text>
+<g><rect class="ag" x="96" y="554" width="164" height="70" rx="8"/><text class="t" x="178" y="580" text-anchor="middle">Agents</text><text class="s" x="178" y="600" text-anchor="middle">LangGraph or other</text></g>
+<g><rect class="ag" x="276" y="554" width="180" height="70" rx="8"/><text class="t" x="366" y="580" text-anchor="middle">State and memory</text><text class="s" x="366" y="600" text-anchor="middle">checkpoints, resumable</text></g>
+<g><rect class="ag" x="472" y="554" width="160" height="70" rx="8"/><text class="t" x="552" y="580" text-anchor="middle">Approval inbox</text><text class="s" x="552" y="600" text-anchor="middle">human in the loop</text></g>
+<!-- cross-cutting -->
+<text class="h" x="96" y="672">Cross-cutting</text>
+<g><rect class="x" x="96" y="682" width="170" height="54" rx="8"/><text class="t" x="181" y="704" text-anchor="middle">Audit log</text><text class="s" x="181" y="722" text-anchor="middle">append-only trace</text></g>
+<g><rect class="x" x="283" y="682" width="170" height="54" rx="8"/><text class="t" x="368" y="704" text-anchor="middle">Eval and monitoring</text><text class="s" x="368" y="722" text-anchor="middle">quality, drift, cost</text></g>
+<g><rect class="x" x="470" y="682" width="170" height="54" rx="8"/><text class="t" x="555" y="704" text-anchor="middle">Governance</text><text class="s" x="555" y="722" text-anchor="middle">owners, contracts</text></g>
+<line x1="96" y1="764" x2="130" y2="764" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/>
+<text class="s" x="140" y="768">writes (MCP, on behalf of the user) and live read-through to source systems</text>
+</svg>
+<figcaption>Architecture overview</figcaption></figure>
+<h3>2.2 Components and responsibilities</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Responsibility</th>
+<th>Key decision</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connectors</td>
+<td>Pull or receive changes, deletes and permissions; emit a uniform bronze envelope</td>
+<td>D-010, D-011</td>
+</tr>
+<tr>
+<td>Bronze</td>
+<td>Immutable evidence; supports replay and audit</td>
+<td>D-020</td>
+</tr>
+<tr>
+<td>Silver</td>
+<td>Clean, typed source truth, with history and normalized permissions</td>
+<td>D-020</td>
+</tr>
+<tr>
+<td>Gold (ontology)</td>
+<td>Cross-department business objects and links, with provenance and effective permissions</td>
+<td>D-003, D-020, D-022</td>
+</tr>
+<tr>
+<td>AI enrichment</td>
+<td>Fact extraction, clustering and entity resolution, with versioned prompts</td>
+<td>D-021</td>
+</tr>
+<tr>
+<td>Serving views</td>
+<td>Rebuildable projections optimized per access pattern</td>
+<td>D-020</td>
+</tr>
+<tr>
+<td>MCP gateway</td>
+<td>Single entry point for agents: authentication, tool scoping, rate and cost limits</td>
+<td>D-030</td>
+</tr>
+<tr>
+<td>Policy</td>
+<td>Computes effective permission = source ACL ∩ attribute overlay ∩ agent scope</td>
+<td>D-031</td>
+</tr>
+<tr>
+<td>Action gateway</td>
+<td>Typed writes: schema, preconditions, idempotency, approval, verify-then-act, execution</td>
+<td>D-032, D-033</td>
+</tr>
+<tr>
+<td>Agent runtime</td>
+<td>Reference consumer: run state, memory, approval inbox</td>
+<td>D-040, D-041</td>
+</tr>
+<tr>
+<td>Audit</td>
+<td>Append-only trace per run</td>
+<td>D-042</td>
+</tr>
+<tr>
+<td>Eval &amp; monitoring</td>
+<td>Data, knowledge and agent quality; automatic responses to failures</td>
+<td>D-070</td>
+</tr>
+<tr>
+<td>Governance</td>
+<td>Ownership, source contracts, ontology change process</td>
+<td>D-023</td>
+</tr>
+</tbody>
+</table>
+<h3>2.3 Data flow: source to agent and back</h3>
+<figure class="diagram"><pre class="mermaid">sequenceDiagram
+  autonumber
+  participant SRC as Source (CRM)
+  participant C as Connector
+  participant P as Pipeline (B→S→G→V)
+  participant GW as MCP gateway + policy
+  participant A as Agent
+  participant H as Approver
+  participant AG as Action gateway
+  participant J as Target (Jira)
+
+  SRC-&gt;&gt;C: change / delete
+  C-&gt;&gt;P: bronze envelope (idempotent)
+  P-&gt;&gt;P: silver → gold (AI facts, ER) → views (lineage recompute)
+  A-&gt;&gt;GW: read tools (user ∩ agent scope)
+  GW--&gt;&gt;A: objects + versions + as_of (+ stale flag)
+  A-&gt;&gt;AG: propose action (typed)
+  AG-&gt;&gt;H: approval request with preview
+  H--&gt;&gt;AG: approve / reject
+  AG-&gt;&gt;J: verify-then-act: re-read target
+  AG-&gt;&gt;J: execute (MCP, on behalf of user)
+  AG--&gt;&gt;A: result
+  J--&gt;&gt;C: change flows back through ingestion
+</pre></figure>
+<hr />
+<h2><span class="num">3</span>Data connection</h2>
+<h3>3.1 One interface, several sourcing options</h3>
+<p>Every connector implements <code>changes(since)</code>, <code>get(id)</code>, <code>acl(id)</code> and <code>list_ids()</code>, and emits the same bronze envelope. When a source needs a connector, we try these options in order (D-010):</p>
+<ol>
+<li><strong>Managed connector</strong> from the platform vendor, for high-volume SaaS (CRM, ITSM, wiki, drives, ERP, database CDC).</li>
+<li><strong>Open-source connector</strong>, for the long tail.</li>
+<li><strong>Custom connector</strong> built on our SDK, for internal apps and for any source whose permissions or webhooks the first two options don't expose.</li>
+</ol>
+<p><em>Why:</em> connectors are the costliest part to maintain, so we buy before we build. Keeping one contract means everything downstream works the same whichever option a source uses.</p>
+<h3>3.2 Source contract</h3>
+<p>Each source has a contract, owned by its domain owner (D-011):</p>
+<pre><code class="language-yaml">source: jira-cloud-eng
+owner: eng-data-owner
+change_detection: webhook          # webhook | cdc | poll | snapshot
+delete_detection: [tombstone, id_snapshot_diff]
+permissions: { extractable: true, model: project_permission_scheme }
+freshness_tier: 5m
+sensitivity_default: internal
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Change detection</th>
+<th>Example</th>
+<th>Sees deletes?</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Webhook / events</td>
+<td>Jira, Slack, CRM platform events</td>
+<td>Yes (tombstones), but events can be lost → polling fallback</td>
+</tr>
+<tr>
+<td>CDC</td>
+<td>Internal Postgres / SQL Server</td>
+<td>Yes, exactly</td>
+</tr>
+<tr>
+<td>Incremental poll</td>
+<td>APIs with an <code>updated_since</code> cursor</td>
+<td><strong>No</strong> → needs ID-snapshot diff</td>
+</tr>
+<tr>
+<td>Snapshot</td>
+<td>Daily CSV over SFTP</td>
+<td>Yes, via diff against the previous snapshot</td>
+</tr>
+</tbody>
+</table>
+<h3>3.3 The hard parts, handled explicitly</h3>
+<ul>
+<li><strong>Deletes.</strong> Most APIs never say when something disappears. Three mechanisms cover it: tombstones, a periodic ID-snapshot diff, and a 404 found by read-through at action time.</li>
+<li><strong>Permissions.</strong> These are the weakest link. Many connectors don't carry ACLs at all. A source whose permissions can't be extracted is <strong>default-deny</strong>: only its domain group can see it, or it stays federate-only.</li>
+<li><strong>Processing guarantees.</strong> Delivery is at-least-once, and the bronze writer is idempotent on <code>(source, id, content_hash)</code>. Ordering is kept per object.</li>
+<li><strong>Schema drift.</strong> Additive changes evolve automatically. Breaking changes quarantine the affected records and alert the owner.</li>
+</ul>
+<hr />
+<h2><span class="num">4</span>Knowledge representation</h2>
+<h3>4.1 Layers</h3>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Question it answers</th>
+<th>Transforms</th>
+<th>Read by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Bronze</strong></td>
+<td>What exactly did the source send, and when?</td>
+<td>None; adds metadata only</td>
+<td>Replay, audit</td>
+</tr>
+<tr>
+<td><strong>Silver</strong></td>
+<td>What does this source say, cleaned?</td>
+<td>Parse, type, normalize, dedupe, map permissions to IdP groups, tag PII, keep SCD2 history, check contracts</td>
+<td>Gold pipelines</td>
+</tr>
+<tr>
+<td><strong>Gold</strong></td>
+<td>What is true about the business across sources?</td>
+<td>Map to ontology types, entity resolution, survivorship, AI fact extraction, link inference</td>
+<td>Serving views</td>
+</tr>
+<tr>
+<td><strong>Serving views</strong></td>
+<td>What's the fastest way to give this to an agent?</td>
+<td>Denormalize, aggregate, index</td>
+<td>Agents, via the gateway only</td>
+</tr>
+</tbody>
+</table>
+<p>The medallion pattern needs two adjustments for agents. <strong>Gold is the ontology, not BI marts</strong>, because agents navigate and act on objects. <strong>Serving views are rebuildable caches, not a fourth quality tier.</strong> Every gold row and every view records its input <code>(source_id, version)</code>, and this <strong>lineage</strong> drives incremental recomputation and delete purges.</p>
+<h3>4.2 Worked example: roadmap signals</h3>
+<p>The sources describe the same need with different words, in different systems, with no shared key:</p>
+<table>
+<thead>
+<tr>
+<th>Sales (CRM)</th>
+<th>Engineering (Jira)</th>
+<th>Product (wiki)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"Need SSO for 400 store managers" · "SAML login required by IT" · lost: "no single sign-on"</td>
+<td>Epic PROD-311 "SAML/OIDC federation", Backlog, P3</td>
+<td>PRD-77 "Enterprise Identity – retailer SSO", approved</td>
+</tr>
+</tbody>
+</table>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 540" width="100%" role="img" font-family="Poppins, sans-serif">
+<title>One deal through the layers</title>
+<defs><marker id="b1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5b3cf5" stroke-width="1.5"/></marker></defs>
+<style>
+ .band{fill:#f1effd;stroke:#c9c1f7;stroke-width:.8} .lay{font-size:14px;font-weight:700;fill:#15173d} .sub{font-size:10.5px;fill:#6b6b80}
+ .m{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;fill:#2a2a40} .tr{font-size:10.5px;fill:#5b3cf5;font-style:italic}
+ .n{fill:#fff;stroke:#5b3cf5;stroke-width:.9} .nf{fill:#fff0f3;stroke:#ff4f79;stroke-width:1.2} .nt{font-size:11.5px;font-weight:600;fill:#15173d} .ns{font-size:10px;fill:#6b6b80}
+ .ln{stroke:#5b3cf5;stroke-width:1;fill:none} .ll{font-size:10px;fill:#5b3cf5}
+</style>
+<!-- BRONZE -->
+<rect class="band" x="10" y="10" width="660" height="72" rx="10"/>
+<text class="lay" x="26" y="38">Bronze</text><text class="sub" x="26" y="56">as the source</text><text class="sub" x="26" y="70">sent it</text>
+<text class="m" x="130" y="34">{"Id":"006A2", "AccountId":"001R2", "Amount":"90000", "CurrencyIsoCode":"GBP",</text>
+<text class="m" x="130" y="52"> "StageName":"Proposal", "Notes__c":"SAML login required by their IT…"}</text>
+<text class="m" x="130" y="70">acl_raw: owner UK_Sales, shared [Product_Viewers, Eng_Viewers] · op=create</text>
+<line class="ln" x1="340" y1="82" x2="340" y2="110" marker-end="url(#b1)"/>
+<text class="tr" x="352" y="100">parse · type · FX → EUR · roles → groups · SCD2 · contract check</text>
+<!-- SILVER -->
+<rect class="band" x="10" y="112" width="660" height="60" rx="10"/>
+<text class="lay" x="26" y="138">Silver</text><text class="sub" x="26" y="156">per source, typed</text>
+<text class="m" x="130" y="136">crm_opportunity v1 · valid_from 2026-11-20 · valid_to NULL · deleted 0</text>
+<text class="m" x="130" y="154">amount_eur 105300 · PROPOSAL · p=0.3 · acl [sales-uk, product, eng]</text>
+<line class="ln" x1="340" y1="172" x2="340" y2="200" marker-end="url(#b1)"/>
+<text class="tr" x="352" y="190">entity resolution · LLM signal extraction + clustering · linking</text>
+<!-- GOLD -->
+<rect class="band" x="10" y="202" width="660" height="196" rx="10"/>
+<text class="lay" x="26" y="230">Gold</text><text class="sub" x="26" y="248">the ontology:</text><text class="sub" x="26" y="262">objects + links</text><text class="sub" x="26" y="276">across sources</text>
+<g><rect class="n" x="140" y="216" width="140" height="40" rx="7"/><text class="nt" x="210" y="233" text-anchor="middle">Customer</text><text class="ns" x="210" y="248" text-anchor="middle">cust:bolt-grocers</text></g>
+<g><rect class="n" x="140" y="300" width="140" height="40" rx="7"/><text class="nt" x="210" y="317" text-anchor="middle">Deal 006A2</text><text class="ns" x="210" y="332" text-anchor="middle">€105.3k · PROPOSAL</text></g>
+<g><rect class="nf" x="345" y="300" width="160" height="40" rx="7"/><text class="nt" x="425" y="317" text-anchor="middle">FeatureRequest</text><text class="ns" x="425" y="332" text-anchor="middle">"Enterprise SSO"</text></g>
+<g><rect class="n" x="530" y="216" width="128" height="40" rx="7"/><text class="nt" x="594" y="233" text-anchor="middle">Epic PROD-311</text><text class="ns" x="594" y="248" text-anchor="middle">BACKLOG · P3</text></g>
+<g><rect class="n" x="530" y="346" width="128" height="40" rx="7"/><text class="nt" x="594" y="363" text-anchor="middle">Doc PRD-77</text><text class="ns" x="594" y="378" text-anchor="middle">APPROVED · Q2</text></g>
+<line class="ln" x1="210" y1="300" x2="210" y2="258" marker-end="url(#b1)"/><text class="ll" x="218" y="284">for</text>
+<line class="ln" x1="280" y1="320" x2="343" y2="320" marker-end="url(#b1)"/><text class="ll" x="286" y="314">signals</text><text class="ll" x="286" y="352">LLM, conf 0.95</text>
+<path class="ln" d="M594 256 L594 278 L470 278 L470 298" marker-end="url(#b1)"/><text class="ll" x="478" y="294">implements · 0.93</text>
+<path class="ln" d="M530 366 L470 366 L470 342" marker-end="url(#b1)"/><text class="ll" x="384" y="362">describes (BM25)</text>
+<line class="ln" x1="340" y1="398" x2="340" y2="426" marker-end="url(#b1)"/>
+<text class="tr" x="352" y="416">aggregate after row filtering · lineage: deal:006A2@v1</text>
+<!-- VIEWS -->
+<rect class="band" x="10" y="428" width="660" height="100" rx="10"/>
+<text class="lay" x="26" y="456">Views</text><text class="sub" x="26" y="474">rebuildable,</text><text class="sub" x="26" y="488">for agents</text>
+<text class="m" x="130" y="456">feature_demand(Enterprise SSO)</text>
+<text class="m" x="130" y="474">  weighted open = 120k·0.6 + 105.3k·0.3 = €103.6k · lost 12m €60k · 3 cust.</text>
+<text class="m" x="130" y="492">  score = 103.6k + 0.5·60k + 10k·3 = 163,590</text>
+<text class="m" x="130" y="514">roadmap_gaps → under_prioritized (epic at P3) → agent proposes P1</text>
+</svg>
+<figcaption>One deal through the layers</figcaption></figure>
+<p><strong>Gold transforms, in order:</strong></p>
+<ol>
+<li><strong>Customer resolution.</strong> The CRM account, a Jira label and a PRD mention resolve to one <code>Customer</code>, using deterministic keys first and then fuzzy or LLM matching with a confidence score.</li>
+<li><strong>Demand-signal extraction (LLM, versioned prompt).</strong> Turns each deal note or lost reason into a statement of the capability requested.</li>
+<li><strong>Clustering.</strong> Groups signals into a canonical <code>FeatureRequest</code>.</li>
+<li><strong>Linking.</strong> Connects feature requests to epics and PRDs. Each link carries a confidence score, and low-confidence links go to the owner for review.</li>
+</ol>
+<p><strong>On change:</strong> a deal amount is edited → a new silver version → a new gold <code>Deal</code> version → lineage invalidates <code>feature_demand</code> → it is recomputed → the agent's next run sees the new ranking. A delete follows the same path as a tombstone.</p>
+<h3>4.3 Where AI runs (D-021)</h3>
+<p><strong>AI in the pipeline produces facts with provenance. AI in the agent makes decisions on those facts.</strong></p>
+<ul>
+<li>Pipeline facts are computed once, reused by every agent, evaluated against golden sets, and reproducible.</li>
+<li>The cost is that changing an extraction prompt means <strong>backfilling</strong> the affected rows, so prompts are versioned like code.</li>
+<li>Formulas (thresholds, scores, accruals) are <strong>deterministic tools</strong>, never computed by an LLM.</li>
+</ul>
+<h3>4.4 Entity resolution and trust (D-022)</h3>
+<p>Deterministic keys come first, then LLM-assisted matching with a confidence score, then owner review for anything below threshold. Agents see the confidence and provenance of every link. <strong>Actions never rely on unconfirmed links.</strong></p>
+<h3>4.5 Ownership (D-023)</h3>
+<ul>
+<li>The <strong>platform team</strong> owns the shared types (Customer, Employee, Product, Team), the gateway, policy and evaluation.</li>
+<li><strong>Domain owners</strong> own their mappings, their domain types, sensitivity labels and the action approvals in their area.</li>
+<li>Changes to the ontology go through reviewed PRs.</li>
+</ul>
+<hr />
+<h2><span class="num">5</span>Agent access</h2>
+<h3>5.1 One gateway, MCP-first (D-030)</h3>
+<p>The gateway exposes MCP, plus a REST equivalent. Tool families:</p>
+<table>
+<thead>
+<tr>
+<th>Family</th>
+<th>Examples</th>
+<th>Backed by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Objects</td>
+<td><code>get_object</code>, <code>neighbors</code>, <code>find_objects</code></td>
+<td>Gold / object view</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td><code>metric(name, by, filters)</code></td>
+<td>Governed metric definitions</td>
+</tr>
+<tr>
+<td>Search</td>
+<td><code>search(query, types)</code></td>
+<td>Text index; hybrid in production, BM25 in the POC</td>
+</tr>
+<tr>
+<td>Live read</td>
+<td><code>live_get(source, id)</code></td>
+<td>Connector <code>get</code>, rate-limited</td>
+</tr>
+<tr>
+<td>Actions</td>
+<td><code>propose(action_type, params)</code></td>
+<td>Action gateway</td>
+</tr>
+</tbody>
+</table>
+<p>Each agent <strong>sees only the tools its scope allows</strong>. This limits the blast radius of prompt injection. Every response carries <code>version</code>, <code>as_of</code> and <code>stale_data_warning</code>.</p>
+<h3>5.2 Authorization (D-031)</h3>
+<pre><code>effective_permission = source_ACL  ∩  attribute_overlay (sensitivity, PII, region)  ∩  agent_scope
+</code></pre>
+<ul>
+<li>Source permissions are the baseline and are <strong>never widened</strong>. The overlay can only narrow them.</li>
+<li>Permissions are enforced <strong>at read time</strong> (row filtering in the views) and <strong>at write time</strong> (action gateway).</li>
+<li>Sensitive objects get a live re-check against the source, and revocations take a fast path.</li>
+<li>Every allow/deny decision is logged together with the rule that produced it.</li>
+</ul>
+<h3>5.3 Actions and human-in-the-loop (D-032, D-033)</h3>
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220" width="100%" role="img" font-family="Poppins, sans-serif">
+<title>Action lifecycle</title>
+<defs><marker id="c1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#15173d" stroke-width="1.5"/></marker>
+<marker id="c2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#c0283f" stroke-width="1.5"/></marker></defs>
+<style>
+ .ok{fill:#f1effd;stroke:#5b3cf5;stroke-width:.9} .hu{fill:#fff4dd;stroke:#c98a00;stroke-width:.9} .done{fill:#e3f5ec;stroke:#0f7a4f;stroke-width:.9}
+ .bad{fill:#fde8ea;stroke:#c0283f;stroke-width:.9} .t{font-size:12px;font-weight:600;fill:#15173d} .s{font-size:10px;fill:#6b6b80}
+ .ln{stroke:#15173d;stroke-width:1;fill:none} .lb{stroke:#c0283f;stroke-width:1;fill:none;stroke-dasharray:4 3} .l{font-size:10px;fill:#55556a} .lr{font-size:10px;fill:#c0283f}
+</style>
+<g><rect class="ok" x="10" y="70" width="104" height="48" rx="8"/><text class="t" x="62" y="91" text-anchor="middle">Proposed</text><text class="s" x="62" y="107" text-anchor="middle">by the agent</text></g>
+<g><rect class="hu" x="146" y="70" width="128" height="48" rx="8"/><text class="t" x="210" y="91" text-anchor="middle">Pending approval</text><text class="s" x="210" y="107" text-anchor="middle">run paused, saved</text></g>
+<g><rect class="ok" x="306" y="70" width="104" height="48" rx="8"/><text class="t" x="358" y="91" text-anchor="middle">Approved</text><text class="s" x="358" y="107" text-anchor="middle">by a human</text></g>
+<g><rect class="ok" x="442" y="70" width="112" height="48" rx="8"/><text class="t" x="498" y="91" text-anchor="middle">Verify-then-act</text><text class="s" x="498" y="107" text-anchor="middle">re-read the source</text></g>
+<g><rect class="done" x="584" y="70" width="88" height="48" rx="8"/><text class="t" x="628" y="91" text-anchor="middle">Executed</text><text class="s" x="628" y="107" text-anchor="middle">idempotent</text></g>
+<line class="ln" x1="114" y1="94" x2="144" y2="94" marker-end="url(#c1)"/><line class="ln" x1="274" y1="94" x2="304" y2="94" marker-end="url(#c1)"/>
+<line class="ln" x1="410" y1="94" x2="440" y2="94" marker-end="url(#c1)"/><line class="ln" x1="554" y1="94" x2="582" y2="94" marker-end="url(#c1)"/>
+<path class="ln" d="M62 70 L62 30 L358 30 L358 68" marker-end="url(#c1)"/><text class="l" x="160" y="24">automatic level (reads, reversible internal actions)</text>
+<g><rect class="bad" x="10" y="164" width="104" height="40" rx="8"/><text class="t" x="62" y="188" text-anchor="middle">Denied</text></g>
+<g><rect class="bad" x="146" y="164" width="128" height="40" rx="8"/><text class="t" x="210" y="188" text-anchor="middle">Rejected</text></g>
+<g><rect class="bad" x="442" y="164" width="112" height="40" rx="8"/><text class="t" x="498" y="188" text-anchor="middle">Aborted</text></g>
+<line class="lb" x1="62" y1="118" x2="62" y2="162" marker-end="url(#c2)"/><text class="lr" x="70" y="144">policy</text>
+<line class="lb" x1="210" y1="118" x2="210" y2="162" marker-end="url(#c2)"/><text class="lr" x="218" y="144">human, with reason → memory</text>
+<line class="lb" x1="498" y1="118" x2="498" y2="162" marker-end="url(#c2)"/><text class="lr" x="506" y="144">source changed</text>
+</svg>
+<figcaption>Action lifecycle</figcaption></figure>
+<ul>
+<li><strong>Two approval levels.</strong> <em>Automatic</em> covers reads and reversible internal actions; the user is notified and gets an undo window. <em>Approval required</em> covers anything external, material, sensitive or irreversible.</li>
+<li>Domain owners set the level for each action type. Policy can raise a level at runtime but never lower it.</li>
+<li>Actions run <strong>on behalf of the user</strong> wherever the target supports delegated OAuth. Otherwise they run as a scoped service principal, and the audit records which was used. <strong>Agents never hold secrets.</strong></li>
+</ul>
+<h3>5.4 Runtime, state and memory (D-040, D-041)</h3>
+<ul>
+<li><strong>LangGraph with a persistent checkpointer</strong> handles interactive and short workflows. Approval is implemented as an <code>interrupt()</code>, which saves state so the run can resume.</li>
+<li>A <strong>durable workflow engine</strong> (e.g. Temporal) wraps LangGraph once processes span days or need timers and compensation, as in the invoice exception scenario (§10).</li>
+<li><strong>Memory has two kinds.</strong> <em>Run state</em> is the checkpointed workflow. <em>Long-term memory</em> is scoped per user or per agent, with provenance, and can be erased.</li>
+<li><strong>The KB is read-only to agents.</strong> They change knowledge only through actions on source systems, which then flow back through ingestion.</li>
+</ul>
+<h3>5.5 Audit (D-042)</h3>
+<p>There is one append-only trace per run. It records:</p>
+<ul>
+<li>who: the user, the agent and its version, and on whose behalf the run acted</li>
+<li>what it read: the tools called, with object IDs, versions and <code>as_of</code></li>
+<li>the policy decisions</li>
+<li>the model and prompt versions</li>
+<li>the approvals</li>
+<li>each action's payload and the external response</li>
+</ul>
+<p>From this trace we can replay <em>what the agent knew when it acted</em>.</p>
+<hr />
+<h2><span class="num">6</span>Self-maintenance</h2>
+<table>
+<thead>
+<tr>
+<th>Event</th>
+<th>Propagation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Create</td>
+<td>Bronze append → silver row → gold object and links → views recompute</td>
+</tr>
+<tr>
+<td>Update</td>
+<td>Silver closes the old version (SCD2) → new gold version → lineage finds dependent views → recompute</td>
+</tr>
+<tr>
+<td>Delete</td>
+<td>Tombstone (event / ID diff / 404) → silver <code>is_deleted</code> → gold removes object and links → lineage purges dependent artifacts</td>
+</tr>
+<tr>
+<td>Missed events</td>
+<td>Nightly reconciliation: ID-snapshot diff and counts against the source</td>
+</tr>
+<tr>
+<td>Schema change</td>
+<td>Additive changes evolve automatically; breaking changes quarantine records and alert the owner</td>
+</tr>
+<tr>
+<td>Permission change</td>
+<td>ACL re-sync → effective permissions recomputed → revocations take the fast path</td>
+</tr>
+<tr>
+<td>Prompt / model change</td>
+<td>Backfill only the gold rows produced by that prompt version</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Showcase scenario: the Contradiction Hunter</strong> (§10). When an Engineering or Product object changes, lineage and links identify the Sales and Support documents that depend on it. Those documents are flagged and down-ranked, and their owners get a task.</p>
+<p><strong>GDPR erasure</strong> is not detailed in this version. It must reach bronze history, derived artifacts, memory and audit content (see §11, D-051).</p>
+<hr />
+<h2><span class="num">7</span>Technology choices</h2>
+<p><strong>How to read this section.</strong> An AI engineer <em>proposes</em>; platform, security and procurement <em>ratify</em>. For each component we state the capabilities it needs, a proposed default, the alternatives and when each would win, and who owns the final decision (as an ADR) (D-060).</p>
+<h3>7.1 Platform options (D-061, ADR owner: Enterprise Architecture + Data Platform)</h3>
+<table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Hybrid: lakehouse data plane + owned agent plane (<strong>recommended</strong>)</th>
+<th>Full open source</th>
+<th>Snowflake equivalent</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Connectors</td>
+<td>Managed for major SaaS; OSS for the long tail</td>
+<td>Airbyte/dlt + Debezium; we run and patch them</td>
+<td>Managed + partners</td>
+</tr>
+<tr>
+<td>Governance</td>
+<td>Catalog-level ABAC, row filters, column masks</td>
+<td>OpenFGA/Cerbos + Postgres RLS, all glued by us</td>
+<td>Horizon</td>
+</tr>
+<tr>
+<td>Lineage / audit</td>
+<td>Built in</td>
+<td>OpenLineage; we build the audit sink</td>
+<td>Built in</td>
+</tr>
+<tr>
+<td>Ops burden</td>
+<td>Low on the data plane</td>
+<td>High: roughly 2–3 extra platform engineers</td>
+<td>Low</td>
+</tr>
+<tr>
+<td>Cost profile</td>
+<td>Licence-heavy, spiky; needs FinOps guardrails</td>
+<td>People-heavy, predictable</td>
+<td>Licence-heavy</td>
+</tr>
+<tr>
+<td>Lock-in</td>
+<td>Medium, mitigated by open table formats, Postgres serving and MCP</td>
+<td>Minimal</td>
+<td>Medium</td>
+</tr>
+<tr>
+<td>Time to value</td>
+<td>Weeks</td>
+<td>Months</td>
+<td>Weeks</td>
+</tr>
+<tr>
+<td>Wins when</td>
+<td>Small team, need for speed, a lakehouse already exists</td>
+<td>No lakehouse, strong platform team, sovereignty constraints</td>
+<td>Already a Snowflake shop</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Excluded:</strong></p>
+<ul>
+<li><strong>Palantir Foundry.</strong> It is the only option with a native objects + links + actions ontology, but its cost and lock-in are too high at this company size.</li>
+<li><strong>Glean</strong> (or a similar enterprise search product) as the whole solution. It is strong at permission-aware search with light actions, but weak at durable multi-step workflows and at structured joins across departments.</li>
+</ul>
+<p><strong>Facts that shape the choice (Nov 2026):</strong></p>
+<ul>
+<li>The lakehouse vendors' "ontology" layers are semantic layers for retrieval and NL-to-SQL, <strong>without typed actions</strong>. They complement our ontology contract; they don't replace it.</li>
+<li>Managed vector search <strong>does not enforce row-level ACLs</strong>, so permission filtering is ours to build in every option.</li>
+<li>Vendor agent products churn quickly, which is why the agent plane stays portable.</li>
+</ul>
+<p><strong>Honest caveat:</strong> the hardest parts are custom in every option: permission extraction, permission-aware retrieval, the ontology, and actions.</p>
+<h3>7.2 Per component</h3>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Needed capabilities</th>
+<th>Proposed default</th>
+<th>Alternatives (when they win)</th>
+<th>Decision owner</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ingestion</td>
+<td>Incremental changes, delete detection, permission extraction, managed auth</td>
+<td>Managed lakehouse connectors + OSS for the long tail + custom SDK</td>
+<td>Fivetran (broader catalog, at a cost); Airbyte only (OSS stack)</td>
+<td>Data Platform</td>
+</tr>
+<tr>
+<td>Storage / transforms</td>
+<td>History (SCD2), CDC apply, open format</td>
+<td>Delta/Iceberg tables + declarative pipelines</td>
+<td>dbt on Postgres/DuckDB (small scale)</td>
+<td>Data Platform</td>
+</tr>
+<tr>
+<td>Governance &amp; catalog</td>
+<td>ABAC, lineage, audit tables</td>
+<td>Lakehouse catalog</td>
+<td>OpenFGA + OpenLineage (OSS)</td>
+<td>Security + Data Platform</td>
+</tr>
+<tr>
+<td>Ontology &amp; object serving</td>
+<td>Typed objects/links, low-latency lookup</td>
+<td>Owned service on Postgres</td>
+<td>Graph DB (rejected: ops cost, no need at this scale)</td>
+<td>AI Platform</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>Governed definitions</td>
+<td>Lakehouse metric views</td>
+<td>Cube / dbt semantic layer</td>
+<td>Data Platform</td>
+</tr>
+<tr>
+<td>Search</td>
+<td>Hybrid search, permission filter</td>
+<td>Lakehouse vector search + our permission filter</td>
+<td>OpenSearch / pgvector</td>
+<td>AI Platform</td>
+</tr>
+<tr>
+<td>Policy</td>
+<td>user ∩ agent, ABAC, explainable decisions</td>
+<td>Cerbos/OpenFGA as the policy decision point, plus catalog row filters</td>
+<td>Catalog ABAC only (doesn't cover agent scope)</td>
+<td>Security</td>
+</tr>
+<tr>
+<td>Gateway</td>
+<td>MCP + REST, tool scoping, quotas</td>
+<td>Owned MCP gateway (+ vendor AI gateway for model traffic)</td>
+<td>Vendor MCP gateway only (less control over actions)</td>
+<td>AI Platform + Security</td>
+</tr>
+<tr>
+<td>Agent runtime</td>
+<td>Checkpoints, interrupts, durable execution</td>
+<td>LangGraph + Postgres; Temporal when needed</td>
+<td>Vendor-managed agents (churn risk)</td>
+<td>AI Platform</td>
+</tr>
+<tr>
+<td>Eval &amp; tracing</td>
+<td>Traces, LLM judges, monitoring</td>
+<td>MLflow</td>
+<td>Langfuse / Phoenix</td>
+<td>AI Platform</td>
+</tr>
+<tr>
+<td>LLMs</td>
+<td>Tool use, cost tiers</td>
+<td>Provider-agnostic; small model for extraction, frontier model for agents</td>
+<td>Single vendor</td>
+<td>AI Platform + Procurement</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2><span class="num">8</span>Trade-offs</h2>
+<table>
+<thead>
+<tr>
+<th>We chose</th>
+<th>Over</th>
+<th>We gain</th>
+<th>We pay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Materialize + live verification</td>
+<td>Pure federation</td>
+<td>Joins, history, ER, reproducible eval</td>
+<td>A copy of the data to secure; a freshness lag</td>
+</tr>
+<tr>
+<td>Ontology contract</td>
+<td>RAG-first</td>
+<td>Agents that navigate and act; deterministic answers</td>
+<td>Ontology ownership and maintenance</td>
+</tr>
+<tr>
+<td>AI facts computed in the pipeline</td>
+<td>Facts derived at agent time</td>
+<td>Reuse, auditability, evaluability</td>
+<td>Backfills when prompts change</td>
+</tr>
+<tr>
+<td>Source ACLs ∩ narrowing overlay</td>
+<td>Central RBAC only</td>
+<td>No accidental widening of access</td>
+<td>ACL extraction effort; default-deny gaps</td>
+</tr>
+<tr>
+<td>Single gateway</td>
+<td>Per-department MCP servers</td>
+<td>One enforcement and audit point</td>
+<td>A central bottleneck; needs scaling and HA</td>
+</tr>
+<tr>
+<td>Action gateway with approvals</td>
+<td>Agents calling APIs directly</td>
+<td>Safety, idempotency, audit</td>
+<td>Latency; humans in the loop</td>
+</tr>
+<tr>
+<td>Hybrid platform</td>
+<td>Full OSS / full vendor</td>
+<td>Speed plus portability where churn is high</td>
+<td>Two operating models; vendor cost</td>
+</tr>
+<tr>
+<td>Data-mesh-lite</td>
+<td>Central team owns everything</td>
+<td>Scales with domain knowledge</td>
+<td>Depends on owners being available</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2><span class="num">9</span>Quality evaluation</h2>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Metrics</th>
+<th>How measured</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Data</td>
+<td>Freshness vs SLA · completeness · <strong>permission-leak rate</strong></td>
+<td>Reconciliation counts against sources; persona test matrix</td>
+</tr>
+<tr>
+<td>Knowledge</td>
+<td>Entity-resolution / link precision · extraction accuracy · tool and search accuracy</td>
+<td>Labeled golden sets per domain; LLM judges plus spot checks</td>
+</tr>
+<tr>
+<td>Agent</td>
+<td>Task success · <strong>approval-rejection rate</strong> · cost and latency per run</td>
+<td>Scenario suites; traces; production feedback</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Responses when a metric degrades:</strong></p>
+<ul>
+<li>quarantine a source when its contract is broken</li>
+<li>circuit-break an action type</li>
+<li>move an agent's actions to <em>approval required</em> when its rejection rate spikes</li>
+<li>roll back the prompt or model version</li>
+</ul>
+<p><strong>CI gate:</strong> zero permission leaks across the persona matrix, and zero hits on deleted data after a delete test.</p>
+<p><strong>Concrete instance in the POC:</strong> the <span class='ref'><code>tests/</code></span> suite runs offline and is a miniature of these gates:</p>
+<ul>
+<li><code>test_policy.py</code>: persona leak matrix, masking, search ACL, agent scope, audit</li>
+<li><code>test_pipeline.py</code>: SCD2 history, lineage, idempotency, delete purge, contract quarantine</li>
+<li><code>test_actions_and_agent.py</code>: deny, approver rights, idempotency, verify-then-act, pause/resume, memory</li>
+</ul>
+<hr />
+<h2><span class="num">10</span>Scenarios</h2>
+<ol>
+<li><strong>Roadmap signal agent</strong> (main; built in the POC).<ul>
+<li>Sales demand signals are matched to Engineering epics and Product PRDs and quantified.</li>
+<li>The agent proposes epic priority changes or new epics, which require approval.</li>
+<li>Exercises: entity resolution, AI facts, metrics, policy, actions.</li>
+</ul>
+</li>
+<li><strong>Procure-to-pay invoice exception.</strong><ul>
+<li>Trigger: the three-way match between purchase order, goods receipt and invoice fails.</li>
+<li>The agent holds the payment and requests a credit note; approvals are routed by amount threshold, and escalate after 48 h.</li>
+<li>Exercises: durable engine (timers, escalation), deterministic thresholds, idempotency (no duplicate payments), verify-then-act.</li>
+</ul>
+</li>
+<li><strong>Contradiction Hunter</strong> (policy/spec change propagation).<ul>
+<li>A feature is deprecated, or a policy version changes.</li>
+<li>Dependent Sales enablement and Support documents are flagged and down-ranked, and their owners get a task.</li>
+<li>Exercises: lineage-driven self-maintenance across departments.</li>
+</ul>
+</li>
+<li><strong>HR policy chatbot.</strong> The same platform handles Q&amp;A over a single domain, using search and objects under strict permissions.</li>
+</ol>
+<hr />
+<h2><span class="num">11</span>Risks and open questions</h2>
+<table>
+<thead>
+<tr>
+<th>Risk</th>
+<th>Mitigation</th>
+<th>Open question</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Permission extraction is the weakest link</td>
+<td>Default-deny; persona leak tests; live re-check for sensitive objects</td>
+<td>Which sources expose ACLs at all?</td>
+</tr>
+<tr>
+<td>Ontology ownership</td>
+<td>Data-mesh-lite; small core ontology</td>
+<td>Do domain owners exist, and do they have time?</td>
+</tr>
+<tr>
+<td>Quality of extraction and entity resolution</td>
+<td>Confidence scores, golden sets, no actions on unconfirmed links</td>
+<td>What precision is acceptable per action type?</td>
+</tr>
+<tr>
+<td>GDPR erasure</td>
+<td>Candidate: crypto-shredding + lineage purge</td>
+<td>Retention of audit content vs erasure</td>
+</tr>
+<tr>
+<td>Vendor churn</td>
+<td>Portable agent plane</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Cost</td>
+<td>Per-department quotas, model tiering</td>
+<td>Budget ownership</td>
+</tr>
+<tr>
+<td>Non-uniform freshness</td>
+<td>Tiered SLAs, stale flags, verify-then-act</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Prompt injection via ingested content</td>
+<td>Scoped toolsets, typed actions, approvals, gateway guardrails</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2><span class="num">12</span>Appendix — POC → production mapping</h2>
+<table>
+<thead>
+<tr>
+<th>POC (file)</th>
+<th>Production</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mock CRM JSON / Jira SQLite / markdown wiki (<code>sources/</code>)</td>
+<td>Real SaaS sources</td>
+</tr>
+<tr>
+<td><code>SnapshotDiffConnector</code> (<code>kb/connectors/base.py</code>)</td>
+<td>Webhooks / CDC / polling / snapshot, per source contract</td>
+</tr>
+<tr>
+<td>Source contracts (<code>kb/connectors/contracts/*.yaml</code>)</td>
+<td>Same, owned by domain owners, validated in CI</td>
+</tr>
+<tr>
+<td>SQLite <code>bronze</code>, <code>silver_*</code>, <code>gold_object</code>, <code>gold_link</code> (<code>kb/pipeline/</code>)</td>
+<td>Lakehouse tables (Delta/Iceberg) + declarative pipelines</td>
+</tr>
+<tr>
+<td><code>ai_fact</code> cache keyed by prompt version + input hash (<code>kb/llm.py</code>)</td>
+<td>Same pattern; facts versioned, backfilled on prompt change, evaluated on golden sets</td>
+</tr>
+<tr>
+<td><code>view_demand_input</code> + lineage recompute (<code>kb/pipeline/views.py</code>)</td>
+<td>Metric views / object store with incremental refresh</td>
+</tr>
+<tr>
+<td>SQLite FTS5 (BM25) <code>view_search</code></td>
+<td>Hybrid search + permission filter</td>
+</tr>
+<tr>
+<td>Hardcoded personas (<code>kb/config.py</code>)</td>
+<td>IdP + SCIM groups</td>
+</tr>
+<tr>
+<td><code>policy.py</code></td>
+<td>Policy engine (PDP) + catalog ABAC</td>
+</tr>
+<tr>
+<td>FastMCP <code>kb-gateway</code>, in-memory transport; runtime passes identity</td>
+<td>Gateway: MCP over HTTP with OAuth tokens, quotas, HA, tool hiding per agent</td>
+</tr>
+<tr>
+<td><code>jira_mock_mcp.py</code></td>
+<td>Vendor MCP connectors, on behalf of the user</td>
+</tr>
+<tr>
+<td>LangGraph + SQLite checkpointer (<code>agent/</code>)</td>
+<td>LangGraph + Postgres; Temporal for long-running work</td>
+</tr>
+<tr>
+<td><code>audit</code> table</td>
+<td>Append-only audit store + tracing (e.g. MLflow)</td>
+</tr>
+<tr>
+<td><code>pytest</code> gates</td>
+<td>CI gates + online monitoring</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Simplifications that do not change the architecture:</strong> personas instead of tokens, one change-detection method, in-process MCP, a single SQLite file.</p>
+<p><strong>Simplifications that do:</strong> none intended. Every production component has a POC counterpart with the same interface.</p>
+</main>
+<script type="module">
+  import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
+  mermaid.initialize({ startOnLoad: false, theme: "base", fontFamily: "Poppins, sans-serif",
+    sequence: { useMaxWidth: true, actorFontSize: 15, messageFontSize: 15, noteFontSize: 14,
+                 actorMargin: 12, width: 112, boxMargin: 6, messageMargin: 30, mirrorActors: false },
+    themeVariables: { primaryColor: "#f1effd", primaryBorderColor: "#5b3cf5", primaryTextColor: "#15173d",
+      lineColor: "#5b3cf5", secondaryColor: "#fff0f3", tertiaryColor: "#ffffff", clusterBkg: "#faf9ff",
+      clusterBorder: "#c9c1f7", fontSize: "13px", actorBkg: "#f1effd", actorBorder: "#5b3cf5",
+      noteBkgColor: "#fff0f3", noteBorderColor: "#ff4f79" } });
+  await mermaid.run({ querySelector: ".mermaid" });
+  document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

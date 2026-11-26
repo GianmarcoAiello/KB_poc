@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 220" width="100%" role="img" font-family="Poppins, sans-serif">
+<title>Action lifecycle</title>
+<defs><marker id="c1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#15173d" stroke-width="1.5"/></marker>
+<marker id="c2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#c0283f" stroke-width="1.5"/></marker></defs>
+<style>
+ .ok{fill:#f1effd;stroke:#5b3cf5;stroke-width:.9} .hu{fill:#fff4dd;stroke:#c98a00;stroke-width:.9} .done{fill:#e3f5ec;stroke:#0f7a4f;stroke-width:.9}
+ .bad{fill:#fde8ea;stroke:#c0283f;stroke-width:.9} .t{font-size:12px;font-weight:600;fill:#15173d} .s{font-size:10px;fill:#6b6b80}
+ .ln{stroke:#15173d;stroke-width:1;fill:none} .lb{stroke:#c0283f;stroke-width:1;fill:none;stroke-dasharray:4 3} .l{font-size:10px;fill:#55556a} .lr{font-size:10px;fill:#c0283f}
+</style>
+<g><rect class="ok" x="10" y="70" width="104" height="48" rx="8"/><text class="t" x="62" y="91" text-anchor="middle">Proposed</text><text class="s" x="62" y="107" text-anchor="middle">by the agent</text></g>
+<g><rect class="hu" x="146" y="70" width="128" height="48" rx="8"/><text class="t" x="210" y="91" text-anchor="middle">Pending approval</text><text class="s" x="210" y="107" text-anchor="middle">run paused, saved</text></g>
+<g><rect class="ok" x="306" y="70" width="104" height="48" rx="8"/><text class="t" x="358" y="91" text-anchor="middle">Approved</text><text class="s" x="358" y="107" text-anchor="middle">by a human</text></g>
+<g><rect class="ok" x="442" y="70" width="112" height="48" rx="8"/><text class="t" x="498" y="91" text-anchor="middle">Verify-then-act</text><text class="s" x="498" y="107" text-anchor="middle">re-read the source</text></g>
+<g><rect class="done" x="584" y="70" width="88" height="48" rx="8"/><text class="t" x="628" y="91" text-anchor="middle">Executed</text><text class="s" x="628" y="107" text-anchor="middle">idempotent</text></g>
+<line class="ln" x1="114" y1="94" x2="144" y2="94" marker-end="url(#c1)"/><line class="ln" x1="274" y1="94" x2="304" y2="94" marker-end="url(#c1)"/>
+<line class="ln" x1="410" y1="94" x2="440" y2="94" marker-end="url(#c1)"/><line class="ln" x1="554" y1="94" x2="582" y2="94" marker-end="url(#c1)"/>
+<path class="ln" d="M62 70 L62 30 L358 30 L358 68" marker-end="url(#c1)"/><text class="l" x="160" y="24">automatic level (reads, reversible internal actions)</text>
+<g><rect class="bad" x="10" y="164" width="104" height="40" rx="8"/><text class="t" x="62" y="188" text-anchor="middle">Denied</text></g>
+<g><rect class="bad" x="146" y="164" width="128" height="40" rx="8"/><text class="t" x="210" y="188" text-anchor="middle">Rejected</text></g>
+<g><rect class="bad" x="442" y="164" width="112" height="40" rx="8"/><text class="t" x="498" y="188" text-anchor="middle">Aborted</text></g>
+<line class="lb" x1="62" y1="118" x2="62" y2="162" marker-end="url(#c2)"/><text class="lr" x="70" y="144">policy</text>
+<line class="lb" x1="210" y1="118" x2="210" y2="162" marker-end="url(#c2)"/><text class="lr" x="218" y="144">human, with reason → memory</text>
+<line class="lb" x1="498" y1="118" x2="498" y2="162" marker-end="url(#c2)"/><text class="lr" x="506" y="144">source changed</text>
+</svg>
