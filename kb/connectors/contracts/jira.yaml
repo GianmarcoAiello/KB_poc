@@ -1,0 +1,8 @@
+source: jira
+objects: [Issue]
+owner: eng-data-owner
+change_detection: snapshot      # production: webhooks + JQL "updated >=" poll fallback
+delete_detection: [id_snapshot_diff]
+permissions: { extractable: true, model: "project permission scheme" }
+freshness_tier: 5m
+sensitivity_default: internal

@@ -1,0 +1,119 @@
+# Agent-ready knowledge platform — POC
+
+ShopFully & Flipp · AI Engineer take-home.
+
+- **Deliverable 1, the design document:** [docs/design.md](docs/design.md). The decision log behind it is in [docs/decisions.md](docs/decisions.md).
+- **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
+- **How AI was used to build it:** [docs/ai-sdlc.md](docs/ai-sdlc.md).
+
+## What the POC shows
+
+Sales, Engineering and Product each keep their knowledge in a different system and shape. The agent connects them:
+
+1. **Collect demand.** Deal notes in the CRM ("Need SSO…", "SAML login required…", "lost: no single sign-on") are turned into demand for canonical **feature requests**.
+2. **Match to planned work.** Each feature request is linked to an Engineering **epic** in Jira and a Product **PRD** in the wiki.
+3. **Quantify.** Demand is weighted pipeline, plus lost revenue, plus number of customers.
+4. **Act, with approval.** The agent proposes roadmap changes (raise an epic's priority, create a missing epic). A human approves or rejects each one. Approved changes are re-checked against Jira and then executed.
+
+```
+mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology) ─► views ─► MCP gateway ─► LangGraph agent ─► approval ─► Jira (mock MCP)
+ (JSON API,     (snapshot     raw      typed,     objects+links,     demand,    policy:          workflow graph     human      verify-then-act,
+  SQLite,        + hash       as-is    SCD2,      AI facts with      BM25       user ∩ agent     with LLM          inbox      execute, audit
+  markdown)      diff)                 ACL        provenance         search     audit            decision points
+```
+
+| What's real | What's mocked or simplified (assumptions) |
+|---|---|
+| Incremental pipeline bronze → silver → gold → views, with lineage-driven recompute and delete purge | The three source systems: JSON files, a SQLite "Jira", a markdown "wiki" |
+| LLM demand-signal extraction, clustering and epic matching (cached facts with prompt versions) | One change-detection method (snapshot + hash diff) instead of webhooks/CDC |
+| MCP gateway with row filtering, masking, agent scope and audit on every call | Identity: three hardcoded personas instead of an IdP. The runtime passes the user to MCP instead of an OAuth token |
+| LangGraph agent with checkpointed state, approval `interrupt()`, resume, long-term memory | The Jira target is a mock MCP server (it writes to the mock DB, so the change flows back) |
+| Action gateway: typed actions, policy, idempotency, approval, verify-then-act | SQLite everywhere; BM25 search instead of hybrid/vector search |
+
+## Setup (3 commands)
+
+Requires [uv](https://docs.astral.sh/uv/) and Python ≥ 3.12.
+
+```bash
+uv sync
+```
+
+```bash
+cp .env.example .env   # fill in LLM_API_KEY (or set LLM_PROVIDER=fake for offline mode)
+```
+
+```bash
+uv run uvicorn app.main:app --port 8000
+```
+
+Open http://localhost:8000. On first load, the app resets the mock sources and runs the first ingestion.
+
+**LLM.** Any OpenAI-compatible endpoint, configured in `.env` (template: `.env.example`):
+
+| Variable | Meaning | Default |
+|---|---|---|
+| `LLM_API_KEY` | Your API key | — (required) |
+| `LLM_BASE_URL` | OpenAI-compatible endpoint | `https://inference-api.nousresearch.com/v1` |
+| `LLM_MODEL` | Model for both the pipeline and the agent | `openai/gpt-6-luna` |
+| `LLM_EXTRACTION_MODEL` / `LLM_AGENT_MODEL` | Optional per-role overrides | `LLM_MODEL` |
+| `LLM_PROVIDER=fake` | Optional offline mode: deterministic keyword rules, no key (used by the tests) | off |
+
+## Scenarios (buttons in the UI)
+
+| # | Do | See |
+|---|---|---|
+| 1 | **Run agent as PM**, approve one proposal, reject the other with a note | The run pauses (state saved), resumes, re-reads Jira before writing, executes, and stores the rejection in memory. The next run won't repeat the rejected proposal unless the evidence has grown a lot |
+| 2 | **Run agent as Sales rep** | Reads are limited to UK deals. The proposal is **denied**, and the policy rule that fired is shown |
+| 3 | Switch **Acting as** in the header | Same metric, three different views: PM sees everything, Sales rep sees UK rows only, Engineer sees amounts masked |
+| 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows SCD2 history and purged rows |
+| 5 | Run as PM, then **change PROD-311 directly in Jira**, then approve | Verify-then-act finds the source changed since the proposal and **aborts** the action |
+
+The **audit log** panel shows every tool call, policy decision, approval and action.
+
+## CLI
+
+Run these from the repo root:
+
+```bash
+uv run python -m sources.mutate reset                 # pristine sources, empty KB
+```
+
+```bash
+uv run python -m kb.pipeline.run                      # one incremental ingestion
+```
+
+```bash
+uv run python -m sources.mutate amount 006A1 250000   # change the world; then re-run ingestion
+```
+
+```bash
+uv run python -m kb.gateway.mcp_server                # expose the KB gateway to any MCP client (stdio)
+```
+
+```bash
+uv run pytest -q                                      # offline test suite (fake LLM)
+```
+
+The tests act as release gates:
+- **Permission leaks:** a persona matrix checks rows, masking and search ACLs.
+- **Delete propagation:** a deleted record leaves zero hits behind.
+- **Pipeline correctness:** SCD2 history, lineage, idempotency, contract quarantine.
+- **Actions:** deny, approver rights, idempotency, verify-then-act.
+- **Agent:** pause, resume and memory.
+
+## Repo layout
+
+```
+sources/seed/          mock source systems (CRM JSON, Jira SQL, wiki markdown)
+sources/mutate.py      "the outside world": reset and change the sources
+kb/connectors/         connector SDK (list_ids/get/acl/changes) + 3 connectors + source contracts (YAML)
+kb/pipeline/           bronze.py · silver.py · gold.py · views.py · run.py
+kb/llm.py              provider-agnostic LLM calls; AI facts cached by prompt version + input hash
+kb/gateway/            policy.py · service.py (read tools + actions) · mcp_server.py · jira_mock_mcp.py · audit.py
+agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (start/resume)
+app/                   FastAPI + htmx single page
+tests/                 pipeline, policy-leak, actions, agent scenarios
+docs/                  design.md · decisions.md · ai-sdlc.md
+```
+
+Inspect any layer directly: `sqlite3 data/kb.sqlite` (tables `bronze`, `silver_*`, `gold_object`, `gold_link`, `view_*`, `action`, `audit`).

@@ -1,0 +1,82 @@
+"""Central configuration: paths, identity model and business constants.
+
+Everything that would come from an IdP, a policy store or a metric registry in
+production is a plain constant here, so the POC stays readable.
+"""
+
+from __future__ import annotations
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+
+DATA_DIR = Path(os.getenv("KB_DATA_DIR", ROOT / "data"))
+DB_PATH = DATA_DIR / "kb.sqlite"            # bronze / silver / gold / views / audit / actions
+CHECKPOINT_PATH = DATA_DIR / "agent_state.sqlite"  # LangGraph run state
+SEED_SOURCES = ROOT / "sources" / "seed"     # pristine mock sources (committed)
+LIVE_SOURCES = DATA_DIR / "sources"          # mutable copy the "source systems" serve
+
+# --- Identity (stand-in for IdP + SCIM groups) ------------------------------
+PERSONAS: dict[str, dict] = {
+    "pm": {"name": "Paola (Product Manager)", "groups": ["product", "roadmap-approvers"]},
+    "sales_rep": {"name": "Sam (Sales rep, UK)", "groups": ["sales-uk"]},
+    "eng_ic": {"name": "Elena (Engineer)", "groups": ["eng"]},
+}
+
+# Source-native principals -> company groups (done in silver, D-031).
+SOURCE_ROLE_TO_GROUP = {
+    "EMEA_Sales": "sales-emea",
+    "UK_Sales": "sales-uk",
+    "Product_Viewers": "product",
+    "Eng_Viewers": "eng",
+    "jira-engineering": "eng",
+    "jira-product": "product",
+    "Product": "product",
+    "Engineering": "eng",
+    "Sales": "sales-emea",  # wiki "Sales" space: both sales groups
+}
+SPACE_EXTRA_GROUPS = {"Sales": ["sales-uk"]}
+
+# Narrow-only overlay: commercial amounts are masked unless the caller is in one
+# of these groups, even if the row itself is visible (D-031).
+COMMERCIAL_GROUPS = {"sales-emea", "sales-uk", "product", "leadership"}
+
+# --- Agents and their scopes (user ∩ agent) ---------------------------------
+AGENTS = {
+    "roadmap-agent": {
+        "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get_epic"],
+        "action_types": ["update_epic_priority", "create_epic"],
+    }
+}
+
+# --- Action types (D-032/D-033) ----------------------------------------------
+ACTION_TYPES = {
+    "update_epic_priority": {"level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers"},
+    "create_epic": {"level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers"},
+}
+
+# --- Business constants (owned by Product/Finance in production) -------------
+FX_TO_EUR = {"EUR": 1.0, "GBP": 1.17, "USD": 0.92}
+STAGE_PROBABILITY = {
+    "QUALIFICATION": 0.1, "PROPOSAL": 0.3, "NEGOTIATION": 0.6, "CLOSED_WON": 1.0, "CLOSED_LOST": 0.0,
+}
+# Placeholder demand score (D-083): weighted open pipeline + λ·lost revenue + μ·#customers
+DEMAND_LOST_WEIGHT = 0.5
+DEMAND_CUSTOMER_WEIGHT = 10_000
+GAP_SCORE_THRESHOLD = 20_000   # feature requests above this deserve roadmap attention
+LINK_CONFIRM_THRESHOLD = 0.8   # links below this are "pending review" and never used for actions
+
+# --- LLM (D-082) --------------------------------------------------------------
+# Any OpenAI-compatible endpoint. Defaults point at Nous Research's inference API.
+# LLM_PROVIDER=fake switches to deterministic keyword rules (no key; used by the tests).
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "openai-compatible")
+LLM_API_KEY = os.getenv("LLM_API_KEY", "")
+LLM_BASE_URL = os.getenv("LLM_BASE_URL") or "https://inference-api.nousresearch.com/v1"
+LLM_MODEL = os.getenv("LLM_MODEL") or "openai/gpt-6-luna"
+# Optional per-role overrides (cheap model for pipeline extraction, stronger one for the agent)
+LLM_EXTRACTION_MODEL = os.getenv("LLM_EXTRACTION_MODEL") or LLM_MODEL
+LLM_AGENT_MODEL = os.getenv("LLM_AGENT_MODEL") or LLM_MODEL

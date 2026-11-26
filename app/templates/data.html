@@ -1,0 +1,25 @@
+<div class="muted">Metric <code>{{ demand.metric }}</code> = {{ demand.definition }} · as of {{ demand.as_of }}
+  {% if demand.stale_data_warning %}<span class="pill denied">stale_data_warning</span>{% endif %}</div>
+<table>
+  <tr><th>Feature request (gold)</th><th>Score</th><th>Weighted open €</th><th>Lost €</th><th>Cust.</th><th>Epic</th><th>Doc</th><th>Gap</th></tr>
+  {% for r in demand.rows %}
+  <tr>
+    <td><b>{{ r.title }}</b><div class="muted">{{ r.evidence|join(', ') }}</div></td>
+    <td>{{ r.score }}</td><td>{{ r.weighted_open_eur }}</td><td>{{ r.lost_eur }}</td><td>{{ r.customers }}</td>
+    <td>{% if r.epic %}{{ r.epic.key }} · P{{ r.epic.priority }}<div class="muted">{{ r.epic.status }}</div>{% else %}<span class="muted">none</span>{% endif %}</td>
+    <td>{% if r.doc %}{{ r.doc.id }}<div class="muted">{{ r.doc.status }}</div>{% else %}<span class="muted">none</span>{% endif %}</td>
+    <td>{% if gaps.get(r.feature_request_id) %}<span class="pill pending_approval">{{ gaps[r.feature_request_id] }}</span>{% endif %}</td>
+  </tr>
+  {% else %}<tr><td colspan="8" class="muted">Nothing visible to this persona.</td></tr>{% endfor %}
+</table>
+
+<h3>Layer sizes</h3>
+<div class="row">{% for k, n in counts.items() %}<span class="pill">{{ k }}: {{ n }}</span>{% endfor %}</div>
+
+<h3>Pipeline events (latest first)</h3>
+<div class="scroll">
+<table>
+  <tr><th>Layer</th><th>Key</th><th>Action</th><th>Detail</th></tr>
+  {% for e in events %}<tr><td>{{ e.layer }}</td><td><code>{{ e.key }}</code></td><td>{{ e.action }}</td><td class="muted">{{ e.detail }}</td></tr>{% endfor %}
+</table>
+</div>

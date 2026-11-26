@@ -1,0 +1,8 @@
+source: wiki
+objects: [Page]
+owner: product-data-owner
+change_detection: snapshot      # production: wiki change feed / CQL lastmodified poll
+delete_detection: [id_snapshot_diff]
+permissions: { extractable: true, model: "space permissions" }
+freshness_tier: 1h
+sensitivity_default: internal
