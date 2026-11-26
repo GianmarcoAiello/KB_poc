@@ -1,0 +1,23 @@
+[
+  {"Id": "006A1", "AccountId": "001Q7", "Amount": "120000", "CurrencyIsoCode": "EUR", "StageName": "Negotiation",
+   "Notes__c": "Need SSO for 400 store managers, IT blocker", "LostReason__c": null,
+   "OwnerRole": "EMEA_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-18T09:14:00Z"},
+  {"Id": "006A2", "AccountId": "001R2", "Amount": "90000", "CurrencyIsoCode": "GBP", "StageName": "Proposal",
+   "Notes__c": "SAML login required by their IT before signing", "LostReason__c": null,
+   "OwnerRole": "UK_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-20T10:02:00Z"},
+  {"Id": "006A3", "AccountId": "001Z9", "Amount": "60000", "CurrencyIsoCode": "EUR", "StageName": "Closed Lost",
+   "Notes__c": null, "LostReason__c": "No single sign-on, chose competitor",
+   "OwnerRole": "EMEA_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-10-02T16:40:00Z"},
+  {"Id": "006A4", "AccountId": "001R2", "Amount": "40000", "CurrencyIsoCode": "GBP", "StageName": "Proposal",
+   "Notes__c": "Wants audit log export for compliance reviews", "LostReason__c": null,
+   "OwnerRole": "UK_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-21T11:30:00Z"},
+  {"Id": "006A5", "AccountId": "001K4", "Amount": "75000", "CurrencyIsoCode": "EUR", "StageName": "Qualification",
+   "Notes__c": "Asked for bulk CSV import of store catalogue", "LostReason__c": null,
+   "OwnerRole": "EMEA_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-15T08:00:00Z"},
+  {"Id": "006A6", "AccountId": "001Q7", "Amount": "30000", "CurrencyIsoCode": "EUR", "StageName": "Proposal",
+   "Notes__c": "Needs audit log export for SOX", "LostReason__c": null,
+   "OwnerRole": "EMEA_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-22T14:05:00Z"},
+  {"Id": "006A7", "AccountId": "001K4", "Amount": "25000", "CurrencyIsoCode": "EUR", "StageName": "Closed Won",
+   "Notes__c": "Renewal signed, happy with current features", "LostReason__c": null,
+   "OwnerRole": "EMEA_Sales", "SharedWith": ["Product_Viewers", "Eng_Viewers"], "LastModifiedDate": "2026-11-01T12:00:00Z"}
+]

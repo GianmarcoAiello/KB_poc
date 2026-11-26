@@ -1,0 +1,6 @@
+[
+  {"Id": "001Q7", "Name": "ACME Retail S.p.A.", "BillingCountry": "IT", "Segment__c": "Enterprise", "OwnerRole": "EMEA_Sales"},
+  {"Id": "001R2", "Name": "Bolt Grocers Ltd", "BillingCountry": "UK", "Segment__c": "Mid-market", "OwnerRole": "UK_Sales"},
+  {"Id": "001Z9", "Name": "Corner Pharma GmbH", "BillingCountry": "DE", "Segment__c": "Enterprise", "OwnerRole": "EMEA_Sales"},
+  {"Id": "001K4", "Name": "Nordic Home AB", "BillingCountry": "SE", "Segment__c": "Mid-market", "OwnerRole": "EMEA_Sales"}
+]

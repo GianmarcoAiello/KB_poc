@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knowledge platform POC</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  <style>
+    :root { --navy:#15173d; --purple:#5b3cf5; --pink:#ff4f79; --lav:#f1effd; --ink:#1d1d2b; --muted:#6b6b80; --line:#e3e1f0; --ok:#0f7a4f; --bad:#b3261e; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Poppins, system-ui, sans-serif; color:var(--ink); background:#fafafe; font-size:14px; }
+    header { background:var(--navy); color:#fff; padding:18px 24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
+    header h1 { font-size:18px; margin:0; font-weight:600; }
+    header .tag { background:var(--pink); padding:3px 10px; border-radius:12px; font-size:12px; }
+    header label { font-size:13px; opacity:.85; }
+    select, button, input { font: inherit; }
+    select, input[type=text] { padding:6px 8px; border-radius:6px; border:1px solid var(--line); }
+    button { background:var(--purple); color:#fff; border:0; padding:7px 12px; border-radius:6px; cursor:pointer; }
+    button.ghost { background:#fff; color:var(--purple); border:1px solid var(--purple); }
+    button.danger { background:var(--bad); }
+    main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.4fr); gap:16px; padding:16px 24px; }
+    main > div { min-width:0; }
+    #data, #lineage, #audit, #run { overflow-x:auto; }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding:16px; } }
+    section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+    h2 { font-size:15px; margin:0 0 10px; border-left:4px solid var(--purple); padding-left:8px; }
+    h3 { font-size:13px; margin:14px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
+    table { width:100%; border-collapse:collapse; font-size:13px; }
+    th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+    th { color:var(--muted); font-weight:500; }
+    .scen { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:var(--lav); }
+    .scen b { color:var(--navy); }
+    .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+    .note { background:var(--lav); border-left:4px solid var(--purple); padding:8px 10px; margin:8px 0; font-size:13px; word-break:break-word; }
+    .err { background:#fde8e8; border-left:4px solid var(--bad); padding:8px 10px; margin:8px 0; }
+    .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:var(--lav); color:var(--purple); }
+    .pill.denied, .pill.rejected, .pill.aborted { background:#fde8e8; color:var(--bad); }
+    .pill.executed, .pill.approved { background:#e3f5ec; color:var(--ok); }
+    .pill.pending_approval { background:#fff4dd; color:#8a5a00; }
+    .muted { color:var(--muted); font-size:12px; }
+    code, pre { font-family: ui-monospace, Menlo, monospace; font-size:12px; }
+    pre { background:#f6f5fb; padding:8px; border-radius:6px; white-space:pre-wrap; word-break:break-word; margin:4px 0; }
+    .trace li { margin-bottom:6px; }
+    .scroll { max-height:320px; overflow:auto; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>Agent-ready knowledge platform</h1><span class="tag">POC · roadmap signal agent</span>
+  <label>Acting as
+    <select id="persona" name="persona" hx-get="/panel/data" hx-target="#data" hx-trigger="change" hx-include="#persona">
+      {% for pid, p in personas.items() %}<option value="{{ pid }}">{{ p.name }} — {{ p.groups|join(', ') }}</option>{% endfor %}
+    </select>
+  </label>
+  <button class="ghost" hx-post="/reset" hx-target="#log">Reset demo</button>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Scenarios</h2>
+      <div class="scen"><b>1 · Happy path (approve / reject)</b><div class="muted">As the PM, run the agent. It reads demand via MCP, proposes changes that need approval and pauses. Approve one and reject the other: the agent resumes, verifies against Jira, executes and remembers the rejection.</div>
+        <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"pm"}' hx-target="#run">Run agent as PM</button></div></div>
+      <div class="scen"><b>2 · Policy deny</b><div class="muted">The Sales rep runs the same agent. Reads are filtered to UK deals, and the proposed change is denied (user ∩ agent scope), with the rule shown.</div>
+        <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"sales_rep"}' hx-target="#run">Run agent as Sales rep</button></div></div>
+      <div class="scen"><b>3 · Same question, different personas</b><div class="muted">Switch “Acting as” in the header and compare the demand table: the PM sees everything, the Sales rep sees only UK deals, and the Engineer sees amounts masked.</div></div>
+      <div class="scen"><b>4 · Change and delete propagation</b><div class="muted">Change the source systems. Ingestion picks up only the delta (bronze → silver → gold → views) and the ranking updates. Use the lineage panel to follow one deal.</div>
+        <div class="row">
+          {% for k in ['amount','add','delete'] %}<button class="ghost" hx-post="/mutate/{{ k }}" hx-target="#log">{{ mutations[k][0] }}</button>{% endfor %}
+        </div></div>
+      <div class="scen"><b>5 · Verify-then-act abort</b><div class="muted">Run the agent as PM (step 1) but don’t approve yet. Then click below: Jira changes under the agent’s feet. Approve: the action gateway re-reads Jira, sees the change and aborts.</div>
+        <div class="row"><button class="ghost" hx-post="/mutate/jira" hx-target="#log">{{ mutations['jira'][0] }}</button></div></div>
+      <div id="log"></div>
+    </section>
+    <section>
+      <h2>Agent run</h2>
+      <div id="run"><p class="muted">No run yet. Start a scenario.</p></div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Knowledge as seen by the selected persona</h2>
+      <div id="data" hx-get="/panel/data" hx-trigger="load, refresh from:body" hx-include="#persona"></div>
+    </section>
+    <section>
+      <h2>Lineage of one deal: bronze → silver → gold → view</h2>
+      <div id="lineage" hx-get="/panel/lineage" hx-trigger="load, refresh from:body"></div>
+    </section>
+    <section>
+      <h2>Audit log (latest first)</h2>
+      <div id="audit" class="scroll" hx-get="/panel/audit" hx-trigger="load, refresh from:body"></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,28 @@
+<div class="row">
+  <select name="deal" hx-get="/panel/lineage" hx-target="#lineage" hx-trigger="change">
+    {% for d in deals %}<option value="{{ d }}" {% if d == deal %}selected{% endif %}>{{ d }}</option>{% endfor %}
+  </select>
+</div>
+
+<h3>Bronze · raw envelopes (append-only)</h3>
+{% for b in bronze %}<pre>#{{ b.seq }} {{ b.op }} · {{ b.extracted_at }} · hash {{ b.content_hash }}
+{{ b.payload }}</pre>{% else %}<div class="muted">none</div>{% endfor %}
+
+<h3>Silver · cleaned, typed, SCD2 history</h3>
+<table>
+  <tr><th>v</th><th>valid from → to</th><th>deleted</th><th>amount €</th><th>stage</th><th>note</th><th>acl (groups)</th></tr>
+  {% for s in silver %}<tr><td>{{ s.version }}</td><td class="muted">{{ s.valid_from }} → {{ s.valid_to or 'current' }}</td>
+    <td>{{ 'yes' if s.is_deleted else '' }}</td><td>{{ s.amount_eur }}</td><td>{{ s.stage }}</td><td>{{ s.note_text }}</td><td>{{ s.acl }}</td></tr>{% endfor %}
+</table>
+
+<h3>Gold · ontology object and links</h3>
+{% if gold %}<pre>{{ gold.object_id }} ({{ gold.type }}) v{{ gold.version }} {{ 'DELETED' if gold.is_deleted else '' }}
+props:   {{ gold.props }}
+acl:     {{ gold.acl }}
+lineage: {{ gold.lineage }}</pre>
+{% for l in links %}<div class="muted">→ <code>{{ l.src }} -{{ l.rel }}-> {{ l.dst }}</code> · {{ l.status }} conf {{ l.confidence }} · via {{ l.method }} · {{ l.lineage }}</div>{% endfor %}
+{% endif %}
+
+<h3>Serving view · demand contribution</h3>
+{% for v in view %}<pre>{{ v.feature_request_id }} ← {{ v.deal_id }}@v{{ v.deal_version }} · weighted {{ v.weighted_open_eur }} · lost {{ v.lost_eur }} · customer {{ v.customer_id }}</pre>
+{% else %}<div class="muted">no rows (deal deleted, or it carries no demand signal)</div>{% endfor %}

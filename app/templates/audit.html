@@ -1,0 +1,8 @@
+<table>
+  <tr><th>When</th><th>Run</th><th>User · agent</th><th>Event</th><th>Tool</th><th>Decision</th><th>Rule</th></tr>
+  {% for r in rows %}
+  <tr><td class="muted">{{ r.at[11:19] }}</td><td><code>{{ r.run_id or '' }}</code></td><td>{{ r.user }} · {{ r.agent or 'human' }}</td>
+    <td>{{ r.event }}</td><td>{{ r.tool }}</td><td><span class="pill {{ 'denied' if r.decision in ('deny','abort','rejected') else 'executed' }}">{{ r.decision }}</span></td>
+    <td class="muted">{{ r.rule }}</td></tr>
+  {% else %}<tr><td colspan="7" class="muted">empty</td></tr>{% endfor %}
+</table>
