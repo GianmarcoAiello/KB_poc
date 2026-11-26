@@ -10,3 +10,4 @@ data/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+!docs/design.pdf

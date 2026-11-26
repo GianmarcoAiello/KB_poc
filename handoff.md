@@ -27,7 +27,7 @@ Reviewers weigh most heavily: depth of reasoning, honesty about risks, critical 
 - [x] Real-LLM path verified on scenario 1 (Nous endpoint, `openai/gpt-6-luna`): ingestion ~30 s, agent run ~4 s. All 5 scenarios pass with the real LLM (and in `fake` mode). The report step re-reads touched epics live, so the memo after a verify-then-act abort shows the current Jira priority
 - [ ] Automated code-review pass, then record its findings in ai-sdlc.md §5
 - [ ] First git commit and push to GitHub (no commit has been made yet)
-- [ ] Final styled doc, with a look inspired by the assignment PDF, exportable to PDF (D-090)
+- [x] Final styled doc: `docs/design.pdf` (16 pages, A4), built from design.md by `uv run python docs/build_doc.py` (cover + numbered sections + SVG figures in docs/figures/; needs Google Chrome for the PDF step)
 
 Order of work (D-092): decisions → design skeleton → **POC** → doc sections that reference the POC → AI-SDLC write-up.
 
