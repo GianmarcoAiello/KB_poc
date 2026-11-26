@@ -27,7 +27,9 @@ def _safe(fn) -> dict:
 
 
 def _c(user: str, agent: str, run_id: str) -> Caller:
-    return Caller(user=user, agent=agent or None, run_id=run_id or None)
+    # Over MCP the caller is always an agent: an empty agent name is an unknown agent,
+    # never "human direct access" (that path exists only inside the UI process).
+    return Caller(user=user, agent=agent, run_id=run_id or None)
 
 
 @kb_mcp.tool
@@ -61,9 +63,10 @@ def search(user: str, agent: str, run_id: str, query: str, limit: int = 5) -> di
 
 
 @kb_mcp.tool
-def live_get_epic(user: str, agent: str, run_id: str, key: str) -> dict:
-    """Read an epic live from Jira (read-through, bypasses the KB copy)."""
-    return _safe(lambda: service.live_get_epic(_c(user, agent, run_id), key))
+def live_get(user: str, agent: str, run_id: str, object_id: str) -> dict:
+    """Read any ontology object live from its source system (read-through, bypasses the KB copy).
+    Same object ids, same typing, same policy as get_object."""
+    return _safe(lambda: service.live_get(_c(user, agent, run_id), object_id))
 
 
 @kb_mcp.tool

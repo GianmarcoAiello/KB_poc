@@ -22,7 +22,8 @@ LIVE_SOURCES = DATA_DIR / "sources"          # mutable copy the "source systems"
 
 # --- Identity (stand-in for IdP + SCIM groups) ------------------------------
 PERSONAS: dict[str, dict] = {
-    "pm": {"name": "Paola (Product Manager)", "groups": ["product", "roadmap-approvers"]},
+    "pm": {"name": "Paola (Product Manager)", "groups": ["product"]},
+    "head_product": {"name": "Hugo (Head of Product)", "groups": ["product", "roadmap-approvers"]},
     "sales_rep": {"name": "Sam (Sales rep, UK)", "groups": ["sales-uk"]},
     "eng_ic": {"name": "Elena (Engineer)", "groups": ["eng"]},
 }
@@ -48,15 +49,30 @@ COMMERCIAL_GROUPS = {"sales-emea", "sales-uk", "product", "leadership"}
 # --- Agents and their scopes (user ∩ agent) ---------------------------------
 AGENTS = {
     "roadmap-agent": {
-        "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get_epic"],
+        "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get"],
         "action_types": ["update_epic_priority", "create_epic"],
     }
 }
 
 # --- Action types (D-032/D-033) ----------------------------------------------
+# Declarative: adding an action type is a config entry + the target MCP tool it maps to,
+# not new gateway code. `level`: "auto" executes without a human, "approval" needs one
+# approver from `approver_group` who is not the requester (separation of duties).
+# `verify`: fields re-read from the live source and compared before acting.
 ACTION_TYPES = {
-    "update_epic_priority": {"level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers"},
-    "create_epic": {"level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers"},
+    "update_epic_priority": {
+        "level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers",
+        "target": ("jira", "update_issue_priority"), "args": {"key": "epic_key", "priority": "new_priority"},
+        "verify": {"object_id": "epic:{epic_key}", "fields": ["priority", "source_updated"]},
+        # actions never rely on unconfirmed links (D-022)
+        "requires_link": {"src": "epic:{epic_key}", "rel": "implements", "dst": "{feature_request_id}"},
+    },
+    "create_epic": {
+        "level": "approval", "required_groups": ["product"], "approver_group": "roadmap-approvers",
+        "target": ("jira", "create_epic"), "args": {"summary": "summary", "description": "description", "priority": "priority"},
+        "verify": None,  # nothing to re-read: creation has no prior source state
+        "requires_link": None,
+    },
 }
 
 # --- Business constants (owned by Product/Finance in production) -------------

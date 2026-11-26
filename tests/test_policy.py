@@ -48,3 +48,31 @@ def test_every_read_is_audited():
     with session() as conn:
         row = conn.execute("SELECT * FROM audit WHERE run_id='audit-test'").fetchone()
     assert row["tool"] == "get_object" and row["decision"] == "allow"
+
+
+# ── Regression tests from the code review (docs/ai-sdlc.md §5) ──────────────
+def test_linked_epic_and_doc_follow_their_own_acl():
+    # sales_rep sees UK deals but not the Product/Eng-only epic PROD-311 or PRD-77
+    rows = service.feature_demand(Caller("sales_rep", AGENT, "t"))["rows"]
+    sso = next(r for r in rows if r["feature_request_id"] == "fr:enterprise-sso-saml-oidc")
+    assert sso["epic"] is None and sso["epic_hidden"] and sso["doc"] is None
+    assert all(g["feature_request_id"] != sso["feature_request_id"]
+               for g in service.roadmap_gaps(Caller("sales_rep", AGENT, "t"))["gaps"])  # no duplicate-epic proposal
+
+
+def test_neighbors_of_an_invisible_object_reveal_nothing():
+    out = service.neighbors(Caller("sales_rep", AGENT, "t"), "deal:006A1")   # EMEA deal
+    assert out["links"] == [] and out["reason"] == "not found or not visible"
+
+
+def test_live_get_is_generic_and_policy_checked():
+    pm, eng, rep = (Caller(u, AGENT, "t") for u in ("pm", "eng_ic", "sales_rep"))
+    assert service.live_get(pm, "epic:PROD-311")["record"]["priority"] == 3          # typed like the KB copy
+    assert service.live_get(rep, "epic:PROD-311")["record"] is None                 # live ACL enforced
+    assert service.live_get(eng, "deal:006A1")["record"]["amount_eur"] == "***masked***"
+    assert service.live_get(pm, "doc:PRD-77")["record"]["title"]                     # any object type, same tool
+
+
+def test_search_filters_before_limiting():
+    hits = service.search(Caller("sales_rep", AGENT, "t"), "audit log export sso saml", limit=1)["hits"]
+    assert len(hits) == 1

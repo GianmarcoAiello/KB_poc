@@ -24,9 +24,9 @@ CREATE TABLE IF NOT EXISTS connector_state (
 CREATE TABLE IF NOT EXISTS bronze (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,
   source TEXT, object TEXT, source_id TEXT, op TEXT,          -- create | update | delete
-  extracted_at TEXT, content_hash TEXT, acl_raw TEXT, payload TEXT,
-  UNIQUE (source, object, source_id, content_hash, op)        -- idempotent writer
-);
+  extracted_at TEXT, content_hash TEXT, acl_raw TEXT, payload TEXT
+);  -- idempotency: the writer skips an event equal to the record's LATEST envelope (bronze.py)
+CREATE INDEX IF NOT EXISTS bronze_by_record ON bronze (source, object, source_id, seq);
 
 -- ── SILVER: one typed table per source object, SCD2 history ─────────────────
 CREATE TABLE IF NOT EXISTS silver_crm_account (

@@ -22,7 +22,7 @@ from kb import llm
 from kb.config import LINK_CONFIRM_THRESHOLD
 from kb.db import dumps, loads, now
 from kb.pipeline.events import log_event
-from kb.pipeline.silver import current
+from kb.pipeline.silver import current, redact_pii
 
 FR_ACL = ["eng", "product", "sales-emea", "sales-uk"]  # feature requests are shared internal knowledge
 
@@ -68,9 +68,16 @@ def customer_id(name_normalized: str) -> str:
 
 
 # ── Per-type builders ────────────────────────────────────────────────────────
+def _existing_customer(conn, account_id) -> str | None:
+    """Customer ids are minted once from the name and then stay stable (a rename keeps the id)."""
+    row = conn.execute("SELECT object_id FROM gold_object WHERE type='Customer' AND json_extract(props, '$.crm_account_id')=?",
+                       (account_id,)).fetchone()
+    return row["object_id"] if row else None
+
+
 def _build_customer(conn, run_id, source_id, changed: set):
     row = current(conn, "silver_crm_account", source_id)
-    cid = customer_id(row["name_normalized"])
+    cid = _existing_customer(conn, source_id) or customer_id(row["name_normalized"])
     props = {"name": row["name"], "country": row["country"], "segment": row["segment"], "crm_account_id": source_id}
     if upsert_object(conn, run_id, cid, "Customer", props, loads(row["acl"]),
                      [f"silver_crm_account:{source_id}@v{row['version']}"], deleted=bool(row["is_deleted"])):
@@ -78,6 +85,9 @@ def _build_customer(conn, run_id, source_id, changed: set):
 
 
 def _account_to_customer(conn, account_id) -> str | None:
+    existing = _existing_customer(conn, account_id)
+    if existing:
+        return existing
     row = current(conn, "silver_crm_account", account_id)
     return customer_id(row["name_normalized"]) if row else None
 
@@ -91,7 +101,8 @@ def _build_deal(conn, run_id, source_id, changed: set):
         drop_links(conn, run_id, src=did)
         changed.add(did)
         return
-    props = {k: row[k] for k in ("amount_eur", "stage", "stage_prob", "is_open", "is_lost", "note_text")}
+    note = redact_pii(row["note_text"])  # PII never reaches gold, agents or the LLM (raw stays in silver)
+    props = {k: row[k] for k in ("amount_eur", "stage", "stage_prob", "is_open", "is_lost")} | {"note_text": note}
     if upsert_object(conn, run_id, did, "Deal", props, loads(row["acl"]), lineage):
         changed.add(did)
     cust = _account_to_customer(conn, row["account_id"])
@@ -99,7 +110,7 @@ def _build_deal(conn, run_id, source_id, changed: set):
         set_link(conn, run_id, did, "for", cust, 1.0, "deterministic:account_id", lineage)
 
     # G2: extract the demand signal (AI fact with provenance)
-    signal = llm.extract_demand_signal(conn, row["note_text"], bool(row["is_lost"]))
+    signal = llm.extract_demand_signal(conn, note, bool(row["is_lost"]))
     old_frs = {r[2] for r in drop_links(conn, run_id, src=did, rel="signals")}
     changed.update(old_frs)
     if not signal["capability"]:

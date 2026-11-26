@@ -8,3 +8,6 @@ permissions: { extractable: true, model: "owner role + sharing rules" }
 freshness_tier: 5m
 sensitivity_default: commercial  # amounts masked outside COMMERCIAL_GROUPS
 pii_fields: []                   # notes are free text -> PII scan in silver
+required_fields:          # checked in silver; violations are quarantined
+  Account: [Id, Name]
+  Opportunity: [Id, AccountId, Amount, CurrencyIsoCode, StageName]

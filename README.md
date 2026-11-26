@@ -13,7 +13,7 @@ Sales, Engineering and Product each keep their knowledge in a different system a
 1. **Collect demand.** Deal notes in the CRM ("Need SSO…", "SAML login required…", "lost: no single sign-on") are turned into demand for canonical **feature requests**.
 2. **Match to planned work.** Each feature request is linked to an Engineering **epic** in Jira and a Product **PRD** in the wiki.
 3. **Quantify.** Demand is weighted pipeline, plus lost revenue, plus number of customers.
-4. **Act, with approval.** The agent proposes roadmap changes (raise an epic's priority, create a missing epic). A human approves or rejects each one. Approved changes are re-checked against Jira and then executed.
+4. **Act, with approval.** The agent proposes roadmap changes (raise an epic's priority, create a missing epic). A human approves or rejects each one, and never their own: the PM proposes, the Head of Product approves. Approved changes are re-checked against Jira and then executed.
 
 ```
 mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology) ─► views ─► MCP gateway ─► LangGraph agent ─► approval ─► Jira (mock MCP)
@@ -26,7 +26,7 @@ mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology
 |---|---|
 | Incremental pipeline bronze → silver → gold → views, with lineage-driven recompute and delete purge | The three source systems: JSON files, a SQLite "Jira", a markdown "wiki" |
 | LLM demand-signal extraction, clustering and epic matching (cached facts with prompt versions) | One change-detection method (snapshot + hash diff) instead of webhooks/CDC |
-| MCP gateway with row filtering, masking, agent scope and audit on every call | Identity: three hardcoded personas instead of an IdP. The runtime passes the user to MCP instead of an OAuth token |
+| MCP gateway with row filtering, masking, agent scope and audit on every call | Identity: four hardcoded personas instead of an IdP. The runtime passes the user to MCP instead of an OAuth token, so identity is self-asserted (production: validated token) |
 | LangGraph agent with checkpointed state, approval `interrupt()`, resume, long-term memory | The Jira target is a mock MCP server (it writes to the mock DB, so the change flows back) |
 | Action gateway: typed actions, policy, idempotency, approval, verify-then-act | SQLite everywhere; BM25 search instead of hybrid/vector search |
 
@@ -62,7 +62,7 @@ Open http://localhost:8000. On first load, the app resets the mock sources and r
 
 | # | Do | See |
 |---|---|---|
-| 1 | **Run agent as PM**, approve one proposal, reject the other with a note | The run pauses (state saved), resumes, re-reads Jira before writing, executes, and stores the rejection in memory. The next run won't repeat the rejected proposal unless the evidence has grown a lot |
+| 1 | **Run agent as PM**, then approve one proposal and reject the other **as Head of Product** (approving as PM is refused: separation of duties) | The run pauses (state saved), resumes, re-reads Jira before writing, executes, and stores the rejection in memory. The next run won't repeat the rejected proposal unless the evidence has grown a lot |
 | 2 | **Run agent as Sales rep** | Reads are limited to UK deals. The proposal is **denied**, and the policy rule that fired is shown |
 | 3 | Switch **Acting as** in the header | Same metric, three different views: PM sees everything, Sales rep sees UK rows only, Engineer sees amounts masked |
 | 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows SCD2 history and purged rows |
@@ -98,7 +98,7 @@ The tests act as release gates:
 - **Permission leaks:** a persona matrix checks rows, masking and search ACLs.
 - **Delete propagation:** a deleted record leaves zero hits behind.
 - **Pipeline correctness:** SCD2 history, lineage, idempotency, contract quarantine.
-- **Actions:** deny, approver rights, idempotency, verify-then-act.
+- **Actions:** deny, approver rights, separation of duties, execute scope, at-most-once claim, idempotency, verify-then-act, denials audited.
 - **Agent:** pause, resume and memory.
 
 ## Repo layout

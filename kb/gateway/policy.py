@@ -53,7 +53,7 @@ def check_action(caller: Caller, action_type: str) -> tuple[bool, str]:
     spec = ACTION_TYPES.get(action_type)
     if spec is None:
         return False, f"unknown_action:{action_type}"
-    if caller.agent and action_type not in AGENTS.get(caller.agent, {}).get("action_types", []):
+    if caller.agent is not None and action_type not in AGENTS.get(caller.agent, {}).get("action_types", []):
         return False, f"agent_scope:{caller.agent} lacks action {action_type}"
     missing = set(spec["required_groups"]) - caller.groups
     if missing:
@@ -61,7 +61,16 @@ def check_action(caller: Caller, action_type: str) -> tuple[bool, str]:
     return True, f"user∩agent grants {action_type} (level={spec['level']})"
 
 
-def check_approver(user: str, action_type: str) -> tuple[bool, str]:
+def check_approver(user: str, action_type: str, requested_by: str) -> tuple[bool, str]:
+    if user == requested_by:
+        return False, f"separation_of_duties: {user} requested this action and cannot approve it"
     group = ACTION_TYPES[action_type]["approver_group"]
     ok = group in PERSONAS.get(user, {}).get("groups", [])
     return ok, f"approver_group:{group} {'held' if ok else 'not held'} by {user}"
+
+
+def check_execute(caller: Caller, action: dict) -> tuple[bool, str]:
+    """Only the run that proposed an action may execute it, and the requester must still hold the rights."""
+    if caller.user != action["requested_by"] or caller.run_id != action["run_id"] or caller.agent != action["agent"]:
+        return False, "execute_scope: only the proposing run may execute this action"
+    return check_action(caller, action["type"])

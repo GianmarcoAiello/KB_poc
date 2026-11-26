@@ -172,19 +172,20 @@ def await_approval(state: State) -> State:
 
 # ── 5. execute: verify-then-act + execute approved actions ──────────────────
 def execute(state: State) -> State:
-    out = []
-    with session() as conn:
-        for a in state.get("actions", []):
-            if a["status"] == "approved":
-                a = _kb(state, "execute_action", action_id=a["action_id"])
-            if a["status"] == "rejected":
-                fr_id = a["params"].get("feature_request_id")
-                score = next((g["score"] for g in state.get("gaps", []) if g["feature_request_id"] == fr_id), 0)
-                conn.execute("INSERT INTO agent_memory (agent, user, kind, content, at) VALUES (?,?,?,?,?)",
-                             (AGENT, state["user"], "rejection",
-                              f"{a['type']} for {fr_id} rejected at score={score if isinstance(score, (int, float)) else 0}: "
-                              f"{a.get('decision_note')}", now()))
-            out.append(a)
+    out, notes = [], []
+    for a in state.get("actions", []):
+        if a["status"] == "approved":  # gateway call: no DB transaction of ours is open meanwhile
+            a = _kb(state, "execute_action", action_id=a["action_id"])
+        if a["status"] == "rejected":
+            fr_id = a["params"].get("feature_request_id")
+            score = next((g["score"] for g in state.get("gaps", []) if g["feature_request_id"] == fr_id), 0)
+            notes.append(f"{a['type']} for {fr_id} rejected at score={score if isinstance(score, (int, float)) else 0}: "
+                         f"{a.get('decision_note')}")
+        out.append(a)
+    with session() as conn:  # memory writes after all gateway calls (avoids holding a write lock across them)
+        for note in notes:
+            conn.execute("INSERT INTO agent_memory (agent, user, kind, content, at) VALUES (?,?,?,?,?)",
+                         (AGENT, state["user"], "rejection", note, now()))
     return {"actions": out, "trace": _t("execute", ", ".join(f"{a['action_id']}={a['status']}" for a in out) or "nothing to execute",
                                         results={a["action_id"]: a.get("result") for a in out})}
 
@@ -201,9 +202,9 @@ def _live_demand(state: State) -> tuple[list, dict]:
     keys = {a["params"]["epic_key"] for a in state.get("actions", []) if a["type"] == "update_epic_priority"}
     live = {}
     for key in sorted(keys):
-        rec = (_kb(state, "live_get_epic", key=key) or {}).get("record") or {}
-        if rec:
-            live[key] = {"priority": int(rec["priority"].lstrip("P")), "status": rec["status"].upper().replace(" ", "_")}
+        rec = (_kb(state, "live_get", object_id=f"epic:{key}") or {}).get("record") or {}
+        if rec and "priority" in rec:  # same typing as the KB copy (the gateway reuses the silver normalizer)
+            live[key] = {"priority": rec["priority"], "status": rec["status"]}
     demand = []
     for r in state.get("demand", []):
         if r.get("epic") and r["epic"]["key"] in live:

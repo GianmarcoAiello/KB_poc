@@ -6,3 +6,5 @@ delete_detection: [id_snapshot_diff]
 permissions: { extractable: true, model: "space permissions" }
 freshness_tier: 1h
 sensitivity_default: internal
+required_fields:          # checked in silver; violations are quarantined
+  Page: [id, title, body_markdown]

@@ -10,6 +10,9 @@ Deterministic transforms only (no AI here):
 from __future__ import annotations
 
 import re
+from pathlib import Path
+
+import yaml
 
 from kb.config import FX_TO_EUR, SOURCE_ROLE_TO_GROUP, SPACE_EXTRA_GROUPS, STAGE_PROBABILITY
 from kb.db import dumps, loads, now
@@ -19,8 +22,27 @@ LEGAL_SUFFIXES = r"\b(s\.?p\.?a\.?|ltd|gmbh|ab|inc|llc|srl)\b\.?"
 PII_PATTERNS = {"email": r"[\w.+-]+@[\w-]+\.[\w.]+", "phone": r"\+?\d[\d\s-]{8,}\d"}
 
 
+CONTRACTS = {c["source"]: c for c in (yaml.safe_load(f.read_text())
+             for f in (Path(__file__).parent.parent / "connectors" / "contracts").glob("*.yaml"))}
+# Tombstones keep keys, ACL and structured fields (for history) but drop free text, which may hold PII.
+FREE_TEXT_COLUMNS = {"note_text", "description", "sections", "pii"}
+
+
 class ContractViolation(Exception):
     pass
+
+
+def redact_pii(text: str) -> str:
+    for kind, rx in PII_PATTERNS.items():
+        text = re.sub(rx, f"[{kind}]", text or "")
+    return text
+
+
+def check_contract(source: str, obj: str, payload: dict) -> None:
+    """Declarative part of the source contract: required fields per object (connectors/contracts/*.yaml)."""
+    missing = [f for f in CONTRACTS.get(source, {}).get("required_fields", {}).get(obj, []) if payload.get(f) in (None, "")]
+    if missing:
+        raise ContractViolation(f"missing required fields {missing}")
 
 
 def _groups(principals: list[str]) -> list[str]:
@@ -102,9 +124,9 @@ def _scd2_write(conn, table: str, source_id: str, cols: dict | None, bronze_seq:
     version = (prev["version"] + 1) if prev else 1
     if prev:
         conn.execute(f"UPDATE {table} SET valid_to=? WHERE source_id=? AND version=?", (ts, source_id, prev["version"]))
-    if cols is None:  # tombstone keeps the last known values, flagged deleted
-        cols = {k: prev[k] for k in prev.keys() if k not in ("source_id", "version", "valid_from", "valid_to",
-                                                               "is_deleted", "bronze_seq")} if prev else {}
+    if cols is None:  # tombstone: last known structured values, free text dropped, flagged deleted
+        cols = {k: (None if k in FREE_TEXT_COLUMNS else prev[k]) for k in prev.keys()
+                if k not in ("source_id", "version", "valid_from", "valid_to", "is_deleted", "bronze_seq")} if prev else {}
         deleted = 1
     else:
         deleted = 0
@@ -122,8 +144,17 @@ def apply(conn, run_id: str, bronze_seqs: list[int]) -> list[tuple[str, str, str
         b = conn.execute("SELECT * FROM bronze WHERE seq=?", (seq,)).fetchone()
         table, normalize = TABLES[(b["source"], b["object"])]
         try:
-            cols = None if b["op"] == "delete" else normalize(loads(b["payload"]), loads(b["acl_raw"]))
-        except ContractViolation as exc:  # quarantine: keep bronze, skip silver, alert owner
+            if b["op"] == "delete":
+                cols = None
+            else:
+                payload = loads(b["payload"])
+                check_contract(b["source"], b["object"], payload)
+                try:
+                    cols = normalize(payload, loads(b["acl_raw"]))
+                except (KeyError, TypeError, ValueError, AttributeError) as exc:  # malformed record: never abort the run
+                    raise ContractViolation(f"malformed record: {type(exc).__name__} {exc}") from exc
+        except ContractViolation as exc:
+            # quarantine: keep bronze, skip silver, alert owner; the last good silver version stays current
             log_event(conn, run_id, "silver", f"{table}:{b['source_id']}", "quarantined", str(exc))
             continue
         version = _scd2_write(conn, table, b["source_id"], cols, seq)
