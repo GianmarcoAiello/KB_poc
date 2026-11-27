@@ -2,7 +2,7 @@
 
 ShopFully & Flipp · AI Engineer take-home.
 
-- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (20 pages, A4). Decision IDs (`D-xxx`) in it refer to the author's decision log, which is not part of this repo.
+- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (20 pages, A4).
 - **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
 - **How AI was used to build it:** [AI-SDLC](#how-ai-was-used-ai-sdlc) below.
 
@@ -18,7 +18,7 @@ Sales, Engineering and Product each keep their knowledge in a different system a
 ```
 mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology) ─► views ─► MCP gateway ─► LangGraph agent ─► approval ─► Jira (mock MCP)
  (JSON API,     (snapshot     raw      typed,     objects+links,     demand,    policy:          workflow graph     human      verify-then-act,
-  SQLite,        + hash       as-is    SCD2,      AI facts with      BM25       user ∩ agent     with LLM          inbox      execute, audit
+  SQLite,        + hash       as-is    history,   AI facts with      BM25       user ∩ agent     with LLM          inbox      execute, audit
   markdown)      diff)                 ACL        provenance         search     audit            decision points
 ```
 
@@ -67,13 +67,13 @@ Open http://localhost:8000. On first load, the app resets the mock sources and r
 | 1 | **Run agent as PM**, then approve one proposal and reject the other **as Head of Product** (approving as PM is refused: separation of duties) | The run pauses (state saved), resumes, re-reads Jira before writing, executes, and stores the rejection in memory. The next run won't repeat the rejected proposal unless the evidence has grown a lot |
 | 2 | **Run agent as Sales rep** | Reads are limited to UK deals. The proposal is **denied**, and the policy rule that fired is shown |
 | 3 | Switch **Acting as** in the header | Same metric, three different views: PM sees everything, Sales rep sees UK rows only, Engineer sees amounts masked |
-| 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows SCD2 history and purged rows |
+| 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows version history and purged rows |
 | 5 | Run as PM, then **change PROD-311 directly in Jira**, then approve | Verify-then-act finds the source changed since the proposal and **aborts** the action |
 | 6 | Open **Ask the investigator** (`/ask`) and click an example: *customers blocked by PROD-311, is it current in Jira?* · *why is deal 006A2 stalled?* · *days of parental leave?* · *salary bands for engineers* (as Engineer, then as HR) | A ReAct agent: the LLM **chooses its tools** step by step (KB reads, then live reads of Jira/CRM), you see the trajectory, then a cited answer that says when the KB copy is stale. Engineers cannot see the salary table, HR can. It may propose a priority change, which goes through the same approval card |
 
 The **audit log** panel shows every tool call, policy decision, approval and action.
 
-**Gateways** (`/gateways`, link in the header). Three gateways, two of them local stand-ins for bought products (D-095):
+**Gateways** (`/gateways`, link in the header). Three gateways, two of them local stand-ins for bought products:
 
 - **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools each agent can see.
 - **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the KB gateway calls through it (writes after approval, and the live reads behind `live_get` / `live_search`); agents have no grant, and a tool outside the allow-list is denied and audited as `mcp_gateway`. Rate limits are design-only.
@@ -108,7 +108,7 @@ uv run pytest -q                                      # offline test suite (fake
 The tests act as release gates:
 - **Permission leaks:** a persona matrix checks rows, masking and search ACLs.
 - **Delete propagation:** a deleted record leaves zero hits behind.
-- **Pipeline correctness:** SCD2 history, lineage, idempotency, contract quarantine.
+- **Pipeline correctness:** version history, lineage, idempotency, contract quarantine.
 - **Actions:** deny, approver rights, separation of duties, execute scope, at-most-once claim, idempotency, verify-then-act, denials audited.
 - **Agent:** pause, resume and memory.
 - **Eval harness:** golden files, metrics, matrix gate and fake-mode runs of the eval suites.
