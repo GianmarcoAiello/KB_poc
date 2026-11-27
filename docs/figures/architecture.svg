@@ -30,7 +30,7 @@
 <rect class="kb" x="80" y="370" width="560" height="122" rx="14"/><text class="h" x="96" y="392">KB gateway — agents' only entry point</text><text class="tg" x="624" y="392" text-anchor="end">OURS</text>
 <g><rect class="ag" x="96" y="402" width="180" height="70" rx="8"/><text class="t" x="186" y="428" text-anchor="middle">Action gateway</text><text class="s" x="186" y="448" text-anchor="middle">approve · verify · act</text></g>
 <g><rect class="ag" x="292" y="402" width="164" height="70" rx="8"/><text class="t" x="374" y="428" text-anchor="middle">Identity and policy</text><text class="s" x="374" y="448" text-anchor="middle">source ACL ∩ agent scope</text></g>
-<g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · metrics · search</text></g>
+<g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · search · live read</text></g>
 <line class="ln" x1="364" y1="494" x2="364" y2="520" marker-start="url(#a1)" marker-end="url(#a1)"/><text class="s" x="372" y="510">MCP</text>
 <!-- runtime -->
 <rect class="box" x="80" y="522" width="560" height="122" rx="14"/><text class="h" x="96" y="544">Agent runtime (reference consumer)</text><text class="tg" x="624" y="544" text-anchor="end">OURS</text>
@@ -55,6 +55,6 @@
 <!-- legend -->
 <rect class="ag" x="96" y="910" width="14" height="10" rx="2"/><text class="s" x="116" y="919">ours</text>
 <rect class="bt" x="160" y="910" width="14" height="10" rx="2"/><text class="s" x="180" y="919">bought</text>
-<line x1="96" y1="940" x2="130" y2="940" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="944">action gateway: writes and live read-through, only via the MCP gateway</text>
+<line x1="96" y1="940" x2="130" y2="940" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="944">KB gateway: writes and live reads reach vendor servers only via the MCP gateway</text>
 <line x1="96" y1="956" x2="130" y2="956" stroke="#15173d" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="960">pipeline AI enrichment: LLM calls via the model gateway</text>
 </svg>

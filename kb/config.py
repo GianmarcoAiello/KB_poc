@@ -26,6 +26,7 @@ PERSONAS: dict[str, dict] = {
     "head_product": {"name": "Hugo (Head of Product)", "groups": ["product", "roadmap-approvers"]},
     "sales_rep": {"name": "Sam (Sales rep, UK)", "groups": ["sales-uk"]},
     "eng_ic": {"name": "Elena (Engineer)", "groups": ["eng"]},
+    "hr_bp": {"name": "Helen (HR business partner)", "groups": ["people"]},
 }
 
 # Source-native principals -> company groups (done in silver, D-031).
@@ -38,6 +39,7 @@ SOURCE_ROLE_TO_GROUP = {
     "jira-product": "product",
     "Product": "product",
     "Engineering": "eng",
+    "People": "people",      # HR wiki space (salary bands are People-only)
     "Sales": "sales-emea",  # wiki "Sales" space: both sales groups
 }
 SPACE_EXTRA_GROUPS = {"Sales": ["sales-uk"]}
@@ -51,6 +53,12 @@ AGENTS = {
     "roadmap-agent": {
         "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get"],
         "action_types": ["update_epic_priority", "create_epic"],
+    },
+    # ReAct investigator (D-096): the LLM chooses among these tools in a loop. It may only *propose*
+    # a priority change; a human approves and the runtime (never the LLM) executes it.
+    "investigator-agent": {
+        "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get", "live_search"],
+        "action_types": ["update_epic_priority"],
     },
     # read-only agent: no action types, so it never sees propose_action / execute_action
     "briefing-agent": {
@@ -79,6 +87,19 @@ ACTION_TYPES = {
         "requires_link": None,
     },
 }
+
+# --- Live reads (D-095/D-096) ---------------------------------------------------
+# How the KB gateway reads a source system live: always through the MCP gateway registry
+# (connections.yaml), never by agents. (source, object) as in silver.TABLES -> registry server and read tools.
+# `search` (optional) powers live_search; `id_prefix` turns a search hit back into an ontology object id.
+LIVE_READS = {
+    ("jira", "Issue"): {"server": "jira", "get": "get_issue", "arg": "key",
+                        "search": {"tool": "search_issues", "id_prefix": "epic"}},
+    ("crm", "Opportunity"): {"server": "crm", "get": "get_opportunity", "arg": "id"},
+    ("crm", "Account"): {"server": "crm", "get": "get_account", "arg": "id"},
+    ("wiki", "Page"): {"server": "wiki", "get": "get_page", "arg": "id"},
+}
+INVESTIGATOR_MAX_STEPS = int(os.getenv("INVESTIGATOR_MAX_STEPS", "8"))  # hard bound on the ReAct loop
 
 # --- Business constants (owned by Product/Finance in production) -------------
 FX_TO_EUR = {"EUR": 1.0, "GBP": 1.17, "USD": 0.92}

@@ -1,6 +1,7 @@
 # MCP gateway stand-in (D-095): one entry per EXTERNAL MCP server.
 # Credentials are referenced by environment-variable NAME only; values never live here.
-# Only the action gateway may use this registry. Rate limits are design-only (not enforced in the POC).
+# Only the KB gateway's service principals may use this registry (action-gateway for writes and
+# verify-then-act reads, kb-gateway-read for agents' live reads). Rate limits are design-only.
 servers:
   jira:
     transport: in-memory          # POC: in-process FastMCP mock. Production: https://<vendor-mcp-url> (http/stdio)
@@ -10,3 +11,20 @@ servers:
     allowed_tools:
       - update_issue_priority
       - create_epic
+      - get_issue
+      - search_issues
+  crm:
+    transport: in-memory
+    target: kb.gateway.crm_mock_mcp:crm_mcp
+    credential_ref: CRM_MCP_TOKEN
+    owner: platform+security
+    allowed_tools:
+      - get_opportunity
+      - get_account
+  wiki:
+    transport: in-memory
+    target: kb.gateway.wiki_mock_mcp:wiki_mcp
+    credential_ref: WIKI_MCP_TOKEN
+    owner: platform+security
+    allowed_tools:
+      - get_page

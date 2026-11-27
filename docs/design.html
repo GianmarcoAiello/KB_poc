@@ -196,7 +196,7 @@
 <rect class="kb" x="80" y="370" width="560" height="122" rx="14"/><text class="h" x="96" y="392">KB gateway — agents' only entry point</text><text class="tg" x="624" y="392" text-anchor="end">OURS</text>
 <g><rect class="ag" x="96" y="402" width="180" height="70" rx="8"/><text class="t" x="186" y="428" text-anchor="middle">Action gateway</text><text class="s" x="186" y="448" text-anchor="middle">approve · verify · act</text></g>
 <g><rect class="ag" x="292" y="402" width="164" height="70" rx="8"/><text class="t" x="374" y="428" text-anchor="middle">Identity and policy</text><text class="s" x="374" y="448" text-anchor="middle">source ACL ∩ agent scope</text></g>
-<g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · metrics · search</text></g>
+<g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · search · live read</text></g>
 <line class="ln" x1="364" y1="494" x2="364" y2="520" marker-start="url(#a1)" marker-end="url(#a1)"/><text class="s" x="372" y="510">MCP</text>
 <!-- runtime -->
 <rect class="box" x="80" y="522" width="560" height="122" rx="14"/><text class="h" x="96" y="544">Agent runtime (reference consumer)</text><text class="tg" x="624" y="544" text-anchor="end">OURS</text>
@@ -221,7 +221,7 @@
 <!-- legend -->
 <rect class="ag" x="96" y="910" width="14" height="10" rx="2"/><text class="s" x="116" y="919">ours</text>
 <rect class="bt" x="160" y="910" width="14" height="10" rx="2"/><text class="s" x="180" y="919">bought</text>
-<line x1="96" y1="940" x2="130" y2="940" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="944">action gateway: writes and live read-through, only via the MCP gateway</text>
+<line x1="96" y1="940" x2="130" y2="940" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="944">KB gateway: writes and live reads reach vendor servers only via the MCP gateway</text>
 <line x1="96" y1="956" x2="130" y2="956" stroke="#15173d" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="960">pipeline AI enrichment: LLM calls via the model gateway</text>
 </svg>
 <figcaption>Architecture overview</figcaption></figure>
@@ -548,8 +548,8 @@ sensitivity_default: internal
 </tr>
 <tr>
 <td>Live read</td>
-<td><code>live_get(object_id)</code></td>
-<td>Gold lineage → connector <code>get</code> → silver normalizer, rate-limited</td>
+<td><code>live_get(object_id)</code>, <code>live_search(source, query)</code></td>
+<td>Gold lineage → the source's read tool through the MCP gateway (§5.6) → silver normalizer; live ACL and masking applied, rate-limited</td>
 </tr>
 <tr>
 <td>Actions</td>
@@ -619,7 +619,7 @@ sensitivity_default: internal
 </ul>
 <p>From this trace we can replay <em>what the agent knew when it acted</em>.</p>
 <h3>5.6 External connections and models (D-095)</h3>
-<p>Actions write through external MCP servers (Jira, mail, calendar, CRM). Agents and the pipeline call LLMs. Both are managed centrally, with <strong>two catalogs</strong> kept apart:</p>
+<p>Actions write through external MCP servers (Jira, mail, calendar, CRM), and live reads go through the same servers. Agents and the pipeline call LLMs. Both are managed centrally, with <strong>two catalogs</strong> kept apart:</p>
 <table>
 <thead>
 <tr>
@@ -641,7 +641,7 @@ sensitivity_default: internal
 </tr>
 <tr>
 <td>Seen by</td>
-<td>The action gateway only</td>
+<td>The KB gateway only (action gateway for writes, live-read path for reads)</td>
 <td>Agents, within their scope</td>
 </tr>
 <tr>
@@ -655,7 +655,7 @@ sensitivity_default: internal
 <p>The roles map to three gateways:</p>
 <ul>
 <li><strong>KB gateway (ours).</strong> The agents' only entry point: data, policy, action semantics (§5.1–5.3).</li>
-<li><strong>MCP gateway (bought).</strong> Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the action gateway's service principal may execute tools here; agents get no grant, so they cannot bypass policy, approvals or verify-then-act.</li>
+<li><strong>MCP gateway (bought).</strong> Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the KB gateway's service principals may call tools here: one for writes (the action gateway), one for live reads. Agents get no grant, so they cannot bypass policy, approvals or verify-then-act. A live read is checked against the live record's ACL and masked like any other read, and every call is audited.</li>
 <li><strong>Model gateway (bought).</strong> A single OpenAI-compatible endpoint for every LLM call. It provides routing and fallbacks, per-team or per-agent keys and budgets, and a log of every call that also feeds evaluation (§9). Provider keys live only here. Calls carry a role (extraction or agent), so cheap and strong models get separate budgets and routing.</li>
 </ul>
 <p><strong>One product can play both bought roles.</strong> The MCP gateway and the model gateway are separate roles, but the technology choice can collapse them into one component. <strong>Unity Gateway</strong> does this on Databricks: MCP services and model services are Unity Catalog securables, with grants, rate limits, budgets and inference tables. <strong>LiteLLM</strong> does it outside Databricks: a model proxy plus an MCP gateway, with virtual keys and budgets. One product means one place for credentials, grants, quotas and logs. The split stays logical, so the product can change without touching agents or the KB gateway.</p>
@@ -1001,7 +1001,14 @@ sensitivity_default: internal
 <li>Exercises: lineage-driven self-maintenance across departments.</li>
 </ul>
 </li>
-<li><strong>HR policy chatbot.</strong> The same platform handles Q&amp;A over a single domain, using search and objects under strict permissions.</li>
+<li><strong>Cross-department Q&amp;A: the investigator</strong> (built in the POC as a ReAct agent). HR questions are one case of it.<ul>
+<li>Open questions such as "why is deal X stalled?", "which customers does epic Y block, and is Jira current?" or "how many days of parental leave do we offer?".</li>
+<li>The LLM chooses its own tools in a loop: KB search and objects first, then a live read of the source system through the gateways, then a cited answer that says where the KB copy is stale.</li>
+<li>It stays inside the guardrails: user ∩ agent scope, record-level ACL and masking, a step cap and a call cap. It can only <em>propose</em> an action, which needs approval like any other.</li>
+<li>The same salary-band question gets a refusal for an engineer and an answer for an HR partner.</li>
+<li>Exercises: agent access, live reads through the MCP gateway, permission-aware retrieval, trajectory evaluation (§9).</li>
+</ul>
+</li>
 </ol>
 <hr />
 <h2><span class="num">11</span>Risks and open questions</h2>
@@ -1107,12 +1114,12 @@ sensitivity_default: internal
 <td>Gateway: MCP over HTTP with OAuth tokens, quotas, HA, tool hiding per agent</td>
 </tr>
 <tr>
-<td><code>jira_mock_mcp.py</code></td>
+<td>Mock Jira, CRM and wiki MCP servers (<code>kb/gateway/*_mock_mcp.py</code>)</td>
 <td>Vendor MCP connectors, on behalf of the user</td>
 </tr>
 <tr>
-<td>Hardcoded MCP server registry (<code>kb/gateway/mcp_client.py</code>)</td>
-<td>MCP gateway: registered connections, secrets, tool allow-list (Unity Gateway or LiteLLM)</td>
+<td><code>ConnectionRegistry</code> (<code>kb/gateway/connections.yaml</code>): allow-list, credential ref by name</td>
+<td>MCP gateway: registered connections, secrets, tool allow-list, rate limits (Unity Gateway or LiteLLM)</td>
 </tr>
 <tr>
 <td><code>kb/llm.py</code>, OpenAI-compatible <code>LLM_BASE_URL</code></td>
@@ -1132,7 +1139,7 @@ sensitivity_default: internal
 </tr>
 </tbody>
 </table>
-<p><strong>Simplifications that do not change the architecture:</strong> personas instead of tokens, one change-detection method, in-process MCP, a hardcoded MCP server registry, a single SQLite file.</p>
+<p><strong>Simplifications that do not change the architecture:</strong> personas instead of tokens, one change-detection method, in-process MCP, a YAML connection registry instead of a gateway product, a single SQLite file.</p>
 <p><strong>Simplifications that do:</strong> none intended. Every production component has a POC counterpart with the same interface.</p>
 </main>
 <script type="module">

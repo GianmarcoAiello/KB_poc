@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ask · Knowledge platform POC</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  {% include "_style.html" %}
+  <style>main { grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.6fr); } textarea { width:100%; font:inherit; padding:6px 8px; border-radius:6px; border:1px solid var(--line); }</style>
+</head>
+<body>
+<header>
+  <h1>Agent-ready knowledge platform</h1><span class="tag">POC · investigator agent</span>
+  <a href="/" style="color:#fff">Back to the demo</a>
+  <a href="/gateways" style="color:#fff">Gateways</a>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>Ask the investigator (scenario 6)</h2>
+      <div class="muted">A ReAct agent: the LLM chooses its own tools, in a loop, over the KB and the live source systems. Everything goes through the KB gateway: your permissions ∩ the agent's scope, masking, audit. It can only <i>propose</i> a change.</div>
+      <form hx-post="/ask" hx-target="#ask-result">
+        <h3>Your question</h3>
+        <div class="row">
+          <select name="persona">{% for pid, p in personas.items() %}<option value="{{ pid }}">{{ p.name }} — {{ p.groups|join(', ') }}</option>{% endfor %}</select>
+        </div>
+        <div class="row"><textarea name="question" rows="3" placeholder="e.g. Why is deal 006A2 stalled?"></textarea></div>
+        <div class="row"><button>Ask</button></div>
+      </form>
+      <h3>Examples</h3>
+      {% for pid, text in examples %}
+      <div class="row"><button class="ghost" hx-post="/ask" hx-vals='{{ {"persona": pid, "question": text} | tojson }}' hx-target="#ask-result">{{ text }}</button>
+        <span class="muted">as {{ personas[pid].name }}</span></div>
+      {% endfor %}
+      <div class="muted" style="margin-top:10px">Try the stale case: on the demo page click “Someone sets PROD-311 to P2 directly in Jira”, then ask about PROD-311.</div>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Trajectory and answer</h2>
+      <div id="ask-result"><p class="muted">No question yet.</p></div>
+    </section>
+  </div>
+</main>
+</body>
+</html>

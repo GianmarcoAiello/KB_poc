@@ -15,6 +15,7 @@
       {% for pid, p in personas.items() %}<option value="{{ pid }}">{{ p.name }} — {{ p.groups|join(', ') }}</option>{% endfor %}
     </select>
   </label>
+  <a href="/ask" style="color:#fff">Ask the investigator</a>
   <a href="/gateways" style="color:#fff">Gateways</a>
   <button class="ghost" hx-post="/reset" hx-target="#log">Reset demo</button>
 </header>
@@ -33,6 +34,8 @@
         </div></div>
       <div class="scen"><b>5 · Verify-then-act abort</b><div class="muted">Run the agent as PM (step 1) but don’t approve yet. Then click below: Jira changes under the agent’s feet. Approve: the action gateway re-reads Jira, sees the change and aborts.</div>
         <div class="row"><button class="ghost" hx-post="/mutate/jira" hx-target="#log">{{ mutations['jira'][0] }}</button></div></div>
+      <div class="scen"><b>6 · Investigator agent (ReAct)</b><div class="muted">Ask an open question across Sales, Engineering, Product and HR. The LLM picks its own tools in a loop (KB reads, then live reads of Jira or the CRM through the MCP gateway); you see the trajectory, the cited answer and what each persona is not allowed to see (try the salary bands as Engineer vs HR).</div>
+        <div class="row"><a href="/ask"><button>Open the investigator</button></a></div></div>
       <div id="log"></div>
     </section>
     <section>

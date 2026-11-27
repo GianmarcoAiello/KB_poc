@@ -103,6 +103,17 @@ CREATE TABLE IF NOT EXISTS llm_calls (
   latency_ms INTEGER, status TEXT   -- ok | error | blocked (per-run call cap)
 );
 CREATE INDEX IF NOT EXISTS llm_calls_by_run ON llm_calls (run_id);
+-- Investigator (ReAct) agent: one row per question, one row per step of its trajectory (D-096).
+CREATE TABLE IF NOT EXISTS agent_run (
+  run_id TEXT PRIMARY KEY, agent TEXT, user TEXT, question TEXT,
+  status TEXT,   -- running | answered | step_limit | llm_cap | error
+  answer TEXT, citations TEXT, started_at TEXT, finished_at TEXT
+);
+CREATE TABLE IF NOT EXISTS agent_step (
+  run_id TEXT, step INTEGER, thought TEXT, tool TEXT, args TEXT,   -- tool 'final_answer' ends a run
+  status TEXT,   -- ok | denied | error | repeat
+  result TEXT, latency_ms INTEGER, at TEXT, PRIMARY KEY (run_id, step)
+);
 CREATE TABLE IF NOT EXISTS agent_memory (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT, user TEXT, kind TEXT, content TEXT, at TEXT
 );

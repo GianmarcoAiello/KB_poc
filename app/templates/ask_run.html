@@ -1,0 +1,36 @@
+{# Fragment: one investigator run. While it is running it polls itself every second (htmx), so the
+   trajectory appears step by step; when finished the root has no trigger and polling stops. #}
+{% set run = res.run %}
+<div {% if run.status == 'running' %}hx-get="/ask/{{ run.run_id }}" hx-trigger="every 1s" hx-swap="outerHTML"{% endif %}>
+  {% if error %}<div class="err">{{ error }}</div>{% endif %}
+  <div class="muted">Run <code>{{ run.run_id }}</code> · user <b>{{ run.user }}</b> · agent <code>{{ run.agent }}</code> ·
+    <span class="pill {{ 'executed' if run.status == 'answered' else 'pending_approval' if run.status == 'running' else 'denied' }}">{{ run.status }}</span></div>
+  <div class="note"><b>Question:</b> {{ run.question }}</div>
+
+  <h3>Trajectory (tool chosen by the LLM at each step)</h3>
+  <table>
+    <tr><th>#</th><th>Tool and arguments</th><th>Result</th><th>ms</th></tr>
+    {% for s in res.steps %}
+    <tr>
+      <td>{{ s.step }}</td>
+      <td><b>{{ s.tool }}</b> <span class="pill {{ 'executed' if s.status == 'ok' else 'pending_approval' if s.status == 'repeat' else 'denied' }}">{{ s.status }}</span>
+        {% if s.args %}<div><code>{{ s.args | tojson }}</code></div>{% endif %}
+        <div class="muted">{{ s.thought }}</div></td>
+      <td><code>{{ s.result[:260] }}{{ '…' if s.result|length > 260 }}</code></td>
+      <td class="muted">{{ s.latency_ms }}</td>
+    </tr>
+    {% else %}<tr><td colspan="4" class="muted">waiting for the first step…</td></tr>{% endfor %}
+  </table>
+
+  {% if run.status != 'running' %}
+  <h3>Answer</h3>
+  <pre>{{ run.answer }}</pre>
+  {% if run.citations %}<div class="muted">Citations:
+    {% for c in run.citations %}<code>{{ c.id }}</code>{% if not c.grounded %} <span class="pill denied">not read by a tool</span>{% endif %} {% endfor %}</div>{% endif %}
+  {% endif %}
+
+  {% if res.actions %}
+  <h3>Proposed action (needs a human decision; the agent can never execute)</h3>
+  {% for a in res.actions %}{% with target="#ask-result", run_id=run.run_id %}{% include "_action.html" %}{% endwith %}{% endfor %}
+  {% endif %}
+</div>

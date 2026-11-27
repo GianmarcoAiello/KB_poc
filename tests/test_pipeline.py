@@ -14,7 +14,7 @@ def q(sql, *args):
 
 def test_initial_build_creates_ontology():
     types = {r["type"]: r["n"] for r in q("SELECT type, count(*) n FROM gold_object WHERE is_deleted=0 GROUP BY type")}
-    assert types == {"Customer": 4, "Deal": 7, "Epic": 3, "Doc": 3, "FeatureRequest": 3}
+    assert types == {"Customer": 4, "Deal": 7, "Epic": 3, "Doc": 5, "FeatureRequest": 3}  # 3 product/sales docs + 2 HR docs
     # cross-department links: Sales signal -> feature request <- Engineering epic, Product doc
     links = {(r["src"], r["rel"], r["dst"]) for r in q("SELECT * FROM gold_link")}
     assert ("deal:006A2", "signals", "fr:enterprise-sso-saml-oidc") in links      # "SAML login" == SSO

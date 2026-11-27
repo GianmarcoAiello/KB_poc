@@ -61,6 +61,12 @@ def live_get(user: str, agent: str, run_id: str, object_id: str) -> dict:
     return _safe(lambda: service.live_get(_c(user, agent, run_id), object_id))
 
 
+def live_search(user: str, agent: str, run_id: str, source: str, query: str, limit: int = 5) -> dict:
+    """Free-text search live in a source system (source = "jira"), through the MCP gateway.
+    Same object ids, typing and policy as get_object; finds records the KB copy may not have yet."""
+    return _safe(lambda: service.live_search(_c(user, agent, run_id), source, query, limit))
+
+
 def propose_action(user: str, agent: str, run_id: str, action_type: str, params: dict, rationale: str) -> dict:
     """Propose a typed action (update_epic_priority | create_epic). Returns its status:
     denied, or pending_approval. Agents can never approve."""
@@ -73,7 +79,7 @@ def execute_action(user: str, agent: str, run_id: str, action_id: str) -> dict:
 
 
 _TOOLS = {f.__name__: f for f in (get_object, neighbors, feature_demand, roadmap_gaps, search, live_get,
-                                  propose_action, execute_action)}
+                                  live_search, propose_action, execute_action)}
 
 
 def build_server(agent: str | None = None) -> FastMCP:
