@@ -1,0 +1,12 @@
+# MCP gateway stand-in (D-095): one entry per EXTERNAL MCP server.
+# Credentials are referenced by environment-variable NAME only; values never live here.
+# Only the action gateway may use this registry. Rate limits are design-only (not enforced in the POC).
+servers:
+  jira:
+    transport: in-memory          # POC: in-process FastMCP mock. Production: https://<vendor-mcp-url> (http/stdio)
+    target: kb.gateway.jira_mock_mcp:jira_mcp
+    credential_ref: JIRA_MCP_TOKEN   # env var NAME; the mock needs no secret
+    owner: platform+security
+    allowed_tools:
+      - update_issue_priority
+      - create_epic

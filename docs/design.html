@@ -77,12 +77,12 @@
     <div>AI in the pipeline produces facts with provenance; AI in the agent makes decisions</div>
     <div>Permissions are checked on read and on write; every write is re-verified at the source</div>
   </div>
-  <div class="meta">Gianmarco Aiello · 26 November 2026 · v1.0 · POC: github.com/GianmarcoAiello/KB_poc</div>
+  <div class="meta">Gianmarco Aiello · 27 November 2026 · v1.0 · POC: github.com/GianmarcoAiello/KB_poc</div>
 </section>
 <main>
 <h2><span class="num">0</span>Summary</h2>
 <p><strong>Problem.</strong> A global company keeps its operational knowledge in many department-owned systems. These systems have no common schema and change continuously. The goal is AI agents that <strong>automate workflows across departments</strong>, and those agents need knowledge that is accurate, current and authorized <em>at the moment they act</em>.</p>
-<p><strong>Proposal in one paragraph.</strong> We ingest every source through one connector contract into a layered data plane: <strong>bronze → silver → gold → serving views</strong>. Gold is an <strong>ontology</strong>: typed business objects and links, resolved across departments, each carrying provenance and effective permissions. Agents never see the sources directly. They go through a single <strong>MCP gateway</strong> that offers read tools (objects, metrics, search, live read-through) and <strong>typed action types</strong>. A policy check runs on every call and computes <em>user ∩ agent scope</em>. Writes pass through an action gateway: it validates the action, requests human approval where needed, re-verifies the target against the source, executes, and audits. Lineage carries every change and delete forward through the layers, so the system maintains itself.</p>
+<p><strong>Proposal in one paragraph.</strong> We ingest every source through one connector contract into a layered data plane: <strong>bronze → silver → gold → serving views</strong>. Gold is an <strong>ontology</strong>: typed business objects and links, resolved across departments, each carrying provenance and effective permissions. Agents never see the sources directly. They go through a single <strong>KB gateway</strong> that offers read tools (objects, metrics, search, live read-through) and <strong>typed action types</strong>. A policy check runs on every call and computes <em>user ∩ agent scope</em>. Writes pass through an action gateway: it validates the action, requests human approval where needed, re-verifies the target against the source, executes, and audits. Lineage carries every change and delete forward through the layers, so the system maintains itself.</p>
 <p><strong>Three ideas this design defends:</strong></p>
 <ol>
 <li><strong>RAG is not the core.</strong> Workflow agents need objects, relations, state and permitted actions, so retrieval is one tool among several (§1).</li>
@@ -164,14 +164,14 @@
 <hr />
 <h2><span class="num">2</span>Architecture</h2>
 <h3>2.1 Overview</h3>
-<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 790" width="100%" role="img" font-family="Poppins, sans-serif">
+<figure class="diagram"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 972" width="100%" role="img" font-family="Poppins, sans-serif">
 <title>Architecture overview</title>
 <defs><marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#15173d" stroke-width="1.5"/></marker>
 <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#ff4f79" stroke-width="1.5"/></marker></defs>
 <style>
  .t{font-size:13px;font-weight:600;fill:#15173d} .s{font-size:11px;fill:#55556a} .h{font-size:13px;font-weight:600;fill:#15173d}
  .src{fill:#f4f3f8;stroke:#8b8aa0;stroke-width:.8} .dp{fill:#f1effd;stroke:#5b3cf5;stroke-width:.9} .ag{fill:#fff0f3;stroke:#ff4f79;stroke-width:.9}
- .x{fill:#f4f3f8;stroke:#8b8aa0;stroke-width:.8} .box{fill:none;stroke:#c9c1f7;stroke-width:.8;stroke-dasharray:4 4} .ln{stroke:#15173d;stroke-width:1;fill:none}
+ .x{fill:#f4f3f8;stroke:#8b8aa0;stroke-width:.8} .bt{fill:#eceaf2;stroke:#15173d;stroke-width:1.2} .bb{fill:none;stroke:#15173d;stroke-width:1;stroke-dasharray:6 3} .kb{fill:none;stroke:#ff4f79;stroke-width:1;stroke-dasharray:4 4} .tg{font-size:10px;font-weight:600;fill:#ff4f79} .tb{font-size:10px;font-weight:600;fill:#15173d} .box{fill:none;stroke:#c9c1f7;stroke-width:.8;stroke-dasharray:4 4} .ln{stroke:#15173d;stroke-width:1;fill:none}
 </style>
 <!-- sources -->
 <g><rect class="src" x="90" y="20" width="122" height="54" rx="8"/><text class="t" x="151" y="42" text-anchor="middle">Sales</text><text class="s" x="151" y="60" text-anchor="middle">CRM, notes</text></g>
@@ -191,25 +191,38 @@
 <line class="ln" x1="220" y1="259" x2="232" y2="259" marker-end="url(#a1)"/><line class="ln" x1="358" y1="259" x2="370" y2="259" marker-end="url(#a1)"/><line class="ln" x1="496" y1="259" x2="508" y2="259" marker-end="url(#a1)"/>
 <text class="s" x="364" y="326" text-anchor="middle">↻ lineage (source_id, version) drives incremental recompute and delete purge</text>
 <line class="ln" x1="572" y1="292" x2="572" y2="398" marker-end="url(#a1)"/>
+<path d="M640 300 L662 300 L662 721 L642 721" fill="none" stroke="#15173d" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a1)"/>
 <!-- access layer -->
-<rect class="box" x="80" y="370" width="560" height="122" rx="14"/><text class="h" x="96" y="392">Access layer — MCP gateway</text>
+<rect class="kb" x="80" y="370" width="560" height="122" rx="14"/><text class="h" x="96" y="392">KB gateway — agents' only entry point</text><text class="tg" x="624" y="392" text-anchor="end">OURS</text>
 <g><rect class="ag" x="96" y="402" width="180" height="70" rx="8"/><text class="t" x="186" y="428" text-anchor="middle">Action gateway</text><text class="s" x="186" y="448" text-anchor="middle">approve · verify · act</text></g>
 <g><rect class="ag" x="292" y="402" width="164" height="70" rx="8"/><text class="t" x="374" y="428" text-anchor="middle">Identity and policy</text><text class="s" x="374" y="448" text-anchor="middle">source ACL ∩ agent scope</text></g>
 <g><rect class="ag" x="472" y="402" width="160" height="70" rx="8"/><text class="t" x="552" y="428" text-anchor="middle">Read tools</text><text class="s" x="552" y="448" text-anchor="middle">objects · metrics · search</text></g>
-<path d="M96 437 L62 437 L62 47 L88 47" fill="none" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a2)"/>
-<line class="ln" x1="364" y1="494" x2="364" y2="520" marker-start="url(#a1)" marker-end="url(#a1)"/>
+<line class="ln" x1="364" y1="494" x2="364" y2="520" marker-start="url(#a1)" marker-end="url(#a1)"/><text class="s" x="372" y="510">MCP</text>
 <!-- runtime -->
-<rect class="box" x="80" y="522" width="560" height="122" rx="14"/><text class="h" x="96" y="544">Agent runtime (reference consumer)</text>
-<g><rect class="ag" x="96" y="554" width="164" height="70" rx="8"/><text class="t" x="178" y="580" text-anchor="middle">Agents</text><text class="s" x="178" y="600" text-anchor="middle">LangGraph or other</text></g>
+<rect class="box" x="80" y="522" width="560" height="122" rx="14"/><text class="h" x="96" y="544">Agent runtime (reference consumer)</text><text class="tg" x="624" y="544" text-anchor="end">OURS</text>
+<g><rect class="ag" x="96" y="554" width="164" height="70" rx="8"/><text class="t" x="178" y="580" text-anchor="middle">Approval inbox</text><text class="s" x="178" y="600" text-anchor="middle">human in the loop</text></g>
 <g><rect class="ag" x="276" y="554" width="180" height="70" rx="8"/><text class="t" x="366" y="580" text-anchor="middle">State and memory</text><text class="s" x="366" y="600" text-anchor="middle">checkpoints, resumable</text></g>
-<g><rect class="ag" x="472" y="554" width="160" height="70" rx="8"/><text class="t" x="552" y="580" text-anchor="middle">Approval inbox</text><text class="s" x="552" y="600" text-anchor="middle">human in the loop</text></g>
+<g><rect class="ag" x="472" y="554" width="160" height="70" rx="8"/><text class="t" x="552" y="580" text-anchor="middle">Agents</text><text class="s" x="552" y="600" text-anchor="middle">LangGraph or other</text></g>
+<!-- bought gateways -->
+<rect class="bb" x="80" y="664" width="560" height="148" rx="14"/><text class="h" x="96" y="682">MCP gateway and model gateway</text><text class="tb" x="624" y="682" text-anchor="end">BOUGHT · can be one product</text>
+<g><rect class="bt" x="96" y="696" width="260" height="50" rx="8"/><text class="t" x="226" y="717" text-anchor="middle">MCP gateway</text><text class="s" x="226" y="734" text-anchor="middle">connections, secrets, allow-list, limits</text></g>
+<g><rect class="bt" x="380" y="696" width="260" height="50" rx="8"/><text class="t" x="510" y="717" text-anchor="middle">Model gateway</text><text class="s" x="510" y="734" text-anchor="middle">routing, keys, budgets, call log</text></g>
+<g><rect class="src" x="96" y="768" width="260" height="34" rx="8"/><text class="s" x="226" y="789" text-anchor="middle">Vendor MCP servers (Jira, CRM, mail, …)</text></g>
+<g><rect class="src" x="380" y="768" width="260" height="34" rx="8"/><text class="s" x="510" y="789" text-anchor="middle">LLM providers</text></g>
+<line class="ln" x1="226" y1="746" x2="226" y2="766" marker-end="url(#a1)"/><line class="ln" x1="510" y1="746" x2="510" y2="766" marker-end="url(#a1)"/>
+<!-- flows into bought gateways -->
+<path d="M96 437 L62 437 L62 721 L94 721" fill="none" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a2)"/>
+<line class="ln" x1="552" y1="624" x2="552" y2="694" marker-end="url(#a1)"/><text class="s" x="560" y="658">LLM calls</text>
 <!-- cross-cutting -->
-<text class="h" x="96" y="672">Cross-cutting</text>
-<g><rect class="x" x="96" y="682" width="170" height="54" rx="8"/><text class="t" x="181" y="704" text-anchor="middle">Audit log</text><text class="s" x="181" y="722" text-anchor="middle">append-only trace</text></g>
-<g><rect class="x" x="283" y="682" width="170" height="54" rx="8"/><text class="t" x="368" y="704" text-anchor="middle">Eval and monitoring</text><text class="s" x="368" y="722" text-anchor="middle">quality, drift, cost</text></g>
-<g><rect class="x" x="470" y="682" width="170" height="54" rx="8"/><text class="t" x="555" y="704" text-anchor="middle">Governance</text><text class="s" x="555" y="722" text-anchor="middle">owners, contracts</text></g>
-<line x1="96" y1="764" x2="130" y2="764" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/>
-<text class="s" x="140" y="768">writes (MCP, on behalf of the user) and live read-through to source systems</text>
+<text class="h" x="96" y="838">Cross-cutting</text>
+<g><rect class="x" x="96" y="848" width="170" height="44" rx="8"/><text class="t" x="181" y="866" text-anchor="middle">Audit log</text><text class="s" x="181" y="882" text-anchor="middle">append-only trace</text></g>
+<g><rect class="x" x="283" y="848" width="170" height="44" rx="8"/><text class="t" x="368" y="866" text-anchor="middle">Eval and monitoring</text><text class="s" x="368" y="882" text-anchor="middle">quality, drift, cost</text></g>
+<g><rect class="x" x="470" y="848" width="170" height="44" rx="8"/><text class="t" x="555" y="866" text-anchor="middle">Governance</text><text class="s" x="555" y="882" text-anchor="middle">owners, contracts</text></g>
+<!-- legend -->
+<rect class="ag" x="96" y="910" width="14" height="10" rx="2"/><text class="s" x="116" y="919">ours</text>
+<rect class="bt" x="160" y="910" width="14" height="10" rx="2"/><text class="s" x="180" y="919">bought</text>
+<line x1="96" y1="940" x2="130" y2="940" stroke="#ff4f79" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="944">action gateway: writes and live read-through, only via the MCP gateway</text>
+<line x1="96" y1="956" x2="130" y2="956" stroke="#15173d" stroke-width="1.2" stroke-dasharray="5 4"/><text class="s" x="140" y="960">pipeline AI enrichment: LLM calls via the model gateway</text>
 </svg>
 <figcaption>Architecture overview</figcaption></figure>
 <h3>2.2 Components and responsibilities</h3>
@@ -253,7 +266,7 @@
 <td>D-020</td>
 </tr>
 <tr>
-<td>MCP gateway</td>
+<td>KB gateway</td>
 <td>Single entry point for agents: authentication, tool scoping, rate and cost limits</td>
 <td>D-030</td>
 </tr>
@@ -266,6 +279,11 @@
 <td>Action gateway</td>
 <td>Typed writes: schema, preconditions, idempotency, approval, verify-then-act, execution</td>
 <td>D-032, D-033</td>
+</tr>
+<tr>
+<td>MCP + model gateway</td>
+<td>Registry of external MCP connections and secrets; single entry point for LLM calls, with routing and budgets</td>
+<td>D-095</td>
 </tr>
 <tr>
 <td>Agent runtime</td>
@@ -295,7 +313,7 @@
   participant SRC as Source (CRM)
   participant C as Connector
   participant P as Pipeline (B→S→G→V)
-  participant GW as MCP gateway + policy
+  participant GW as KB gateway + policy
   participant A as Agent
   participant H as Approver
   participant AG as Action gateway
@@ -310,7 +328,7 @@
   AG-&gt;&gt;H: approval request with preview
   H--&gt;&gt;AG: approve / reject
   AG-&gt;&gt;J: verify-then-act: re-read target
-  AG-&gt;&gt;J: execute (MCP, on behalf of user)
+  AG-&gt;&gt;J: execute (via MCP gateway, on behalf of user)
   AG--&gt;&gt;A: result
   J--&gt;&gt;C: change flows back through ingestion
 </pre></figure>
@@ -600,6 +618,48 @@ sensitivity_default: internal
 <li>each action's payload and the external response</li>
 </ul>
 <p>From this trace we can replay <em>what the agent knew when it acted</em>.</p>
+<h3>5.6 External connections and models (D-095)</h3>
+<p>Actions write through external MCP servers (Jira, mail, calendar, CRM). Agents and the pipeline call LLMs. Both are managed centrally, with <strong>two catalogs</strong> kept apart:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Catalog of external tools</th>
+<th>Registry of action types</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Answers</td>
+<td>What exists</td>
+<td>What agents may do, and under which rules</td>
+</tr>
+<tr>
+<td>Entry</td>
+<td>Connection, credentials, owner, tools exposed (allow-list), rate limits</td>
+<td>Required groups, approval level, approvers, fields to verify, mapping to a tool</td>
+</tr>
+<tr>
+<td>Seen by</td>
+<td>The action gateway only</td>
+<td>Agents, within their scope</td>
+</tr>
+<tr>
+<td>Owner</td>
+<td>Platform + Security</td>
+<td>Domain owners</td>
+</tr>
+</tbody>
+</table>
+<p>A vendor tool never becomes an action automatically: someone decides its risk level, its approvers and what to verify first. This keeps hundreds of vendor tools out of the LLM's hands.</p>
+<p>The roles map to three gateways:</p>
+<ul>
+<li><strong>KB gateway (ours).</strong> The agents' only entry point: data, policy, action semantics (§5.1–5.3).</li>
+<li><strong>MCP gateway (bought).</strong> Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the action gateway's service principal may execute tools here; agents get no grant, so they cannot bypass policy, approvals or verify-then-act.</li>
+<li><strong>Model gateway (bought).</strong> A single OpenAI-compatible endpoint for every LLM call. It provides routing and fallbacks, per-team or per-agent keys and budgets, and a log of every call that also feeds evaluation (§9). Provider keys live only here. Calls carry a role (extraction or agent), so cheap and strong models get separate budgets and routing.</li>
+</ul>
+<p><strong>One product can play both bought roles.</strong> The MCP gateway and the model gateway are separate roles, but the technology choice can collapse them into one component. <strong>Unity Gateway</strong> does this on Databricks: MCP services and model services are Unity Catalog securables, with grants, rate limits, budgets and inference tables. <strong>LiteLLM</strong> does it outside Databricks: a model proxy plus an MCP gateway, with virtual keys and budgets. One product means one place for credentials, grants, quotas and logs. The split stays logical, so the product can change without touching agents or the KB gateway.</p>
+<p><strong>Why not let the vendor gateway be the agents' entry point?</strong> It governs <em>which tool</em> a principal may call. It does not govern <em>which record</em> (source ACL ∩ agent scope), approvals with separation of duties, or verify-then-act. Those stay in the KB gateway.</p>
 <hr />
 <h2><span class="num">6</span>Self-maintenance</h2>
 <table>
@@ -780,11 +840,18 @@ sensitivity_default: internal
 <td>Security</td>
 </tr>
 <tr>
-<td>Gateway</td>
-<td>MCP + REST, tool scoping, quotas</td>
-<td>Owned MCP gateway (+ vendor AI gateway for model traffic)</td>
-<td>Vendor MCP gateway only (less control over actions)</td>
+<td>KB gateway</td>
+<td>MCP + REST, tool scoping, record-level policy, actions</td>
+<td>Owned gateway</td>
+<td>Vendor MCP gateway only (no record-level policy or action semantics)</td>
 <td>AI Platform + Security</td>
+</tr>
+<tr>
+<td>MCP + model gateway (D-095)</td>
+<td>External MCP registry and secrets, tool allow-list; LLM routing, fallbacks, budgets, call logs</td>
+<td><strong>One component:</strong> Unity Gateway (on Databricks) or LiteLLM (otherwise)</td>
+<td>Separate products per role (e.g. a cloud MCP gateway + a model proxy), if the org already runs one</td>
+<td>AI Platform + Security + FinOps</td>
 </tr>
 <tr>
 <td>Agent runtime</td>
@@ -1044,6 +1111,14 @@ sensitivity_default: internal
 <td>Vendor MCP connectors, on behalf of the user</td>
 </tr>
 <tr>
+<td>Hardcoded MCP server registry (<code>kb/gateway/mcp_client.py</code>)</td>
+<td>MCP gateway: registered connections, secrets, tool allow-list (Unity Gateway or LiteLLM)</td>
+</tr>
+<tr>
+<td><code>kb/llm.py</code>, OpenAI-compatible <code>LLM_BASE_URL</code></td>
+<td>Model gateway: same client, <code>LLM_BASE_URL</code> points at the gateway</td>
+</tr>
+<tr>
 <td>LangGraph + SQLite checkpointer (<code>agent/</code>)</td>
 <td>LangGraph + Postgres; Temporal for long-running work</td>
 </tr>
@@ -1057,7 +1132,7 @@ sensitivity_default: internal
 </tr>
 </tbody>
 </table>
-<p><strong>Simplifications that do not change the architecture:</strong> personas instead of tokens, one change-detection method, in-process MCP, a single SQLite file.</p>
+<p><strong>Simplifications that do not change the architecture:</strong> personas instead of tokens, one change-detection method, in-process MCP, a hardcoded MCP server registry, a single SQLite file.</p>
 <p><strong>Simplifications that do:</strong> none intended. Every production component has a POC counterpart with the same interface.</p>
 </main>
 <script type="module">

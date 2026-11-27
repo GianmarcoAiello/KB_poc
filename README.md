@@ -70,6 +70,12 @@ Open http://localhost:8000. On first load, the app resets the mock sources and r
 
 The **audit log** panel shows every tool call, policy decision, approval and action.
 
+**Gateways** (`/gateways`, link in the header). Three gateways, two of them local stand-ins for bought products (D-095):
+
+- **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools each agent can see.
+- **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the action gateway calls through it; a tool outside the allow-list is denied and audited. Rate limits are design-only.
+- **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap (`LLM_MAX_CALLS_PER_RUN`, default 60).
+
 ## CLI
 
 Run these from the repo root:

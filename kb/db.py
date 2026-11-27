@@ -96,6 +96,13 @@ CREATE TABLE IF NOT EXISTS audit (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, run_id TEXT, user TEXT, agent TEXT,
   event TEXT, tool TEXT, decision TEXT, rule TEXT, detail TEXT
 );
+-- Model gateway stand-in: one row per LLM call (D-095). Tokens are provider-reported when available.
+CREATE TABLE IF NOT EXISTS llm_calls (
+  seq INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, role TEXT, model TEXT, run_id TEXT,
+  prompt_tokens INTEGER, completion_tokens INTEGER, tokens_estimated INTEGER,
+  latency_ms INTEGER, status TEXT   -- ok | error | blocked (per-run call cap)
+);
+CREATE INDEX IF NOT EXISTS llm_calls_by_run ON llm_calls (run_id);
 CREATE TABLE IF NOT EXISTS agent_memory (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, agent TEXT, user TEXT, kind TEXT, content TEXT, at TEXT
 );

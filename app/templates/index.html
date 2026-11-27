@@ -5,44 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Knowledge platform POC</title>
   <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
-  <style>
-    :root { --navy:#15173d; --purple:#5b3cf5; --pink:#ff4f79; --lav:#f1effd; --ink:#1d1d2b; --muted:#6b6b80; --line:#e3e1f0; --ok:#0f7a4f; --bad:#b3261e; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family: Poppins, system-ui, sans-serif; color:var(--ink); background:#fafafe; font-size:14px; }
-    header { background:var(--navy); color:#fff; padding:18px 24px; display:flex; gap:24px; align-items:center; flex-wrap:wrap; }
-    header h1 { font-size:18px; margin:0; font-weight:600; }
-    header .tag { background:var(--pink); padding:3px 10px; border-radius:12px; font-size:12px; }
-    header label { font-size:13px; opacity:.85; }
-    select, button, input { font: inherit; }
-    select, input[type=text] { padding:6px 8px; border-radius:6px; border:1px solid var(--line); }
-    button { background:var(--purple); color:#fff; border:0; padding:7px 12px; border-radius:6px; cursor:pointer; }
-    button.ghost { background:#fff; color:var(--purple); border:1px solid var(--purple); }
-    button.danger { background:var(--bad); }
-    main { display:grid; grid-template-columns: minmax(320px, 1fr) minmax(420px, 1.4fr); gap:16px; padding:16px 24px; }
-    main > div { min-width:0; }
-    #data, #lineage, #audit, #run { overflow-x:auto; }
-    @media (max-width: 900px) { main { grid-template-columns: 1fr; padding:16px; } }
-    section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
-    h2 { font-size:15px; margin:0 0 10px; border-left:4px solid var(--purple); padding-left:8px; }
-    h3 { font-size:13px; margin:14px 0 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; }
-    table { width:100%; border-collapse:collapse; font-size:13px; }
-    th, td { text-align:left; padding:5px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
-    th { color:var(--muted); font-weight:500; }
-    .scen { border:1px solid var(--line); border-radius:8px; padding:10px; margin-bottom:8px; background:var(--lav); }
-    .scen b { color:var(--navy); }
-    .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
-    .note { background:var(--lav); border-left:4px solid var(--purple); padding:8px 10px; margin:8px 0; font-size:13px; word-break:break-word; }
-    .err { background:#fde8e8; border-left:4px solid var(--bad); padding:8px 10px; margin:8px 0; }
-    .pill { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:var(--lav); color:var(--purple); }
-    .pill.denied, .pill.rejected, .pill.aborted { background:#fde8e8; color:var(--bad); }
-    .pill.executed, .pill.approved { background:#e3f5ec; color:var(--ok); }
-    .pill.pending_approval { background:#fff4dd; color:#8a5a00; }
-    .muted { color:var(--muted); font-size:12px; }
-    code, pre { font-family: ui-monospace, Menlo, monospace; font-size:12px; }
-    pre { background:#f6f5fb; padding:8px; border-radius:6px; white-space:pre-wrap; word-break:break-word; margin:4px 0; }
-    .trace li { margin-bottom:6px; }
-    .scroll { max-height:320px; overflow:auto; }
-  </style>
+  {% include "_style.html" %}
 </head>
 <body>
 <header>
@@ -52,13 +15,14 @@
       {% for pid, p in personas.items() %}<option value="{{ pid }}">{{ p.name }} — {{ p.groups|join(', ') }}</option>{% endfor %}
     </select>
   </label>
+  <a href="/gateways" style="color:#fff">Gateways</a>
   <button class="ghost" hx-post="/reset" hx-target="#log">Reset demo</button>
 </header>
 <main>
   <div>
     <section>
       <h2>Scenarios</h2>
-      <div class="scen"><b>1 · Happy path (approve / reject)</b><div class="muted">As the PM, run the agent. It reads demand via MCP, proposes changes that need approval and pauses. Approve one and reject the other: the agent resumes, verifies against Jira, executes and remembers the rejection.</div>
+      <div class="scen"><b>1 · Happy path (approve / reject)</b><div class="muted">As the PM, run the agent. It reads demand via MCP, proposes changes that need approval and pauses. As the Head of Product, approve one and reject the other (the PM can’t approve their own proposals: separation of duties). The agent resumes, verifies against Jira, executes and remembers the rejection.</div>
         <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"pm"}' hx-target="#run">Run agent as PM</button></div></div>
       <div class="scen"><b>2 · Policy deny</b><div class="muted">The Sales rep runs the same agent. Reads are filtered to UK deals, and the proposed change is denied (user ∩ agent scope), with the rule shown.</div>
         <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"sales_rep"}' hx-target="#run">Run agent as Sales rep</button></div></div>

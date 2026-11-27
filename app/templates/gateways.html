@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gateways · Knowledge platform POC</title>
+  <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
+  {% include "_style.html" %}
+  <style>section { overflow-x:auto; }</style>
+</head>
+<body>
+<header>
+  <h1>Agent-ready knowledge platform</h1><span class="tag">POC · gateways</span>
+  <a href="/" style="color:#fff">Back to the demo</a>
+</header>
+<main>
+  <div>
+    <section>
+      <h2>MCP gateway (stand-in): connection registry</h2>
+      <div class="muted">Bought in production (D-095). Here: <code>kb/gateway/connections.yaml</code>. Only the action gateway may use it. Credentials are env var names, never values. Rate limits are design-only.</div>
+      <table>
+        <tr><th>Server</th><th>Transport</th><th>Credential ref</th><th>Owner</th><th>Allowed tools</th></tr>
+        {% for c in connections %}
+        <tr><td><b>{{ c.name }}</b></td><td>{{ c.transport }}<div class="muted">{{ c.target }}</div></td>
+          <td><code>{{ c.credential_ref }}</code> <span class="pill {{ 'executed' if c.credential_set else '' }}">{{ 'set' if c.credential_set else 'not set' }}</span></td>
+          <td>{{ c.owner }}</td><td>{% for t in c.allowed_tools %}<code>{{ t }}</code> {% endfor %}</td></tr>
+        {% endfor %}
+      </table>
+      <h3>Last denied connection attempts</h3>
+      <table>
+        <tr><th>When</th><th>Run</th><th>User · agent</th><th>Tool</th><th>Rule</th></tr>
+        {% for r in denied %}
+        <tr><td class="muted">{{ r.at[11:19] }}</td><td><code>{{ r.run_id or '' }}</code></td><td>{{ r.user }} · {{ r.agent or 'human' }}</td>
+          <td>{{ r.tool }}</td><td class="muted">{{ r.rule }}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted">none</td></tr>{% endfor %}
+      </table>
+    </section>
+    <section>
+      <h2>KB gateway (ours): tools each agent can see</h2>
+      <div class="muted">From <code>policy.visible_tools(agent)</code>. Hiding is least-privilege UX; every call is still policy-checked and audited.</div>
+      <table>
+        <tr><th>Agent</th><th>Visible tools</th><th>Action types</th></tr>
+        {% for a in agents %}
+        <tr><td><b>{{ a.name }}</b></td><td>{% for t in a.tools %}<code>{{ t }}</code> {% endfor %}</td>
+          <td>{% for t in a.action_types %}<code>{{ t }}</code> {% else %}<span class="muted">none</span>{% endfor %}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+  </div>
+  <div>
+    <section>
+      <h2>Model gateway (stand-in): LLM calls per role</h2>
+      <div class="muted">Bought in production (D-095). Here: <code>kb/model_gateway.py</code> in front of <code>kb/llm.py</code>. Call cap per run: <b>{{ llm.cap }}</b>. Provider: <code>{{ provider }}</code>. Tokens marked ~ are estimates.</div>
+      <table>
+        <tr><th>Role</th><th>Model</th><th>Calls</th><th>Errors</th><th>Blocked</th><th>Prompt tok.</th><th>Completion tok.</th><th>Avg ms</th></tr>
+        {% for r in llm.by_role %}
+        <tr><td><b>{{ r.role }}</b></td><td>{{ r.model }}</td><td>{{ r.calls }}</td><td>{{ r.errors }}</td><td>{{ r.blocked }}</td>
+          <td>{{ '~' if r.estimated }}{{ r.prompt_tokens if r.prompt_tokens is not none else '' }}</td>
+          <td>{{ '~' if r.estimated }}{{ r.completion_tokens if r.completion_tokens is not none else '' }}</td><td>{{ r.avg_latency_ms }}</td></tr>
+        {% else %}<tr><td colspan="8" class="muted">no calls yet (cached AI facts are not calls)</td></tr>{% endfor %}
+      </table>
+      <h3>Recent calls</h3>
+      <table>
+        <tr><th>When</th><th>Role</th><th>Run</th><th>Status</th><th>ms</th></tr>
+        {% for r in llm.recent %}
+        <tr><td class="muted">{{ r.ts[11:19] }}</td><td>{{ r.role }}</td><td><code>{{ r.run_id or '' }}</code></td>
+          <td><span class="pill {{ 'denied' if r.status != 'ok' else 'executed' }}">{{ r.status }}</span></td><td>{{ r.latency_ms }}</td></tr>
+        {% endfor %}
+      </table>
+    </section>
+  </div>
+</main>
+</body>
+</html>

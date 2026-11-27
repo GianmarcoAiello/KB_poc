@@ -49,6 +49,14 @@ def check_tool(caller: Caller, tool: str) -> tuple[bool, str]:
     return True, f"agent_scope:{caller.agent} grants {tool}"
 
 
+def visible_tools(agent: str) -> list[str]:
+    """What tools/list shows an agent: its read tools, plus propose/execute only if it has action types."""
+    scope = AGENTS.get(agent)
+    if scope is None:
+        return []
+    return [*scope["read_tools"], *(["propose_action", "execute_action"] if scope.get("action_types") else [])]
+
+
 def check_action(caller: Caller, action_type: str) -> tuple[bool, str]:
     spec = ACTION_TYPES.get(action_type)
     if spec is None:

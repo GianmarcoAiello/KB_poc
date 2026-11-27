@@ -14,7 +14,7 @@ from kb.config import ACTION_TYPES, DEMAND_CUSTOMER_WEIGHT, DEMAND_LOST_WEIGHT, 
 from kb.connectors.sources import CONNECTORS
 from kb.db import dumps, loads, now, session
 from kb.gateway import audit
-from kb.gateway.mcp_client import call_tool_sync
+from kb.gateway.mcp_client import call_external_sync
 from kb.gateway.policy import (Caller, can_see, check_action, check_approver, check_execute, check_tool,
                                sees_commercial)
 from kb.pipeline import silver
@@ -325,7 +325,7 @@ def execute_action(caller: Caller, action_id: str) -> dict:
         server, tool = spec["target"]
         args = {arg: params.get(param, "") for arg, param in spec["args"].items()}
         try:
-            result = call_tool_sync(server, tool, {**args, "on_behalf_of": a["requested_by"]})
+            result = call_external_sync(caller, server, tool, {**args, "on_behalf_of": a["requested_by"]})
         except Exception as exc:  # noqa: BLE001 - any target failure is recorded, not retried blindly
             audit.log(conn, caller, "action_failed", a["type"], "error", type(exc).__name__, {"action_id": action_id})
             return _set_status(conn, action_id, "failed", {"error": str(exc)})

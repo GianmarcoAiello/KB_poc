@@ -1,6 +1,7 @@
 # local / private inputs (not part of the deliverable)
 *.pdf
 first_idea.txt
+docs/interview_prep.md
 .env
 # runtime
 .venv/

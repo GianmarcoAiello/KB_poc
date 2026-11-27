@@ -13,9 +13,7 @@ from __future__ import annotations
 from fastmcp import FastMCP
 
 from kb.gateway import service
-from kb.gateway.policy import Caller
-
-kb_mcp = FastMCP("kb-gateway")
+from kb.gateway.policy import Caller, visible_tools
 
 
 def _safe(fn) -> dict:
@@ -32,54 +30,65 @@ def _c(user: str, agent: str, run_id: str) -> Caller:
     return Caller(user=user, agent=agent, run_id=run_id or None)
 
 
-@kb_mcp.tool
 def get_object(user: str, agent: str, run_id: str, object_id: str) -> dict:
     """Get one ontology object (Customer, Deal, FeatureRequest, Epic, Doc) by id, policy-filtered."""
     return _safe(lambda: service.get_object(_c(user, agent, run_id), object_id))
 
 
-@kb_mcp.tool
 def neighbors(user: str, agent: str, run_id: str, object_id: str) -> dict:
     """List typed links of an object (with confidence and review status), policy-filtered."""
     return _safe(lambda: service.neighbors(_c(user, agent, run_id), object_id))
 
 
-@kb_mcp.tool
 def feature_demand(user: str, agent: str, run_id: str, top: int = 10) -> dict:
     """Governed metric: demand per feature request (weighted pipeline, lost revenue, customers)."""
     return _safe(lambda: service.feature_demand(_c(user, agent, run_id), top))
 
 
-@kb_mcp.tool
 def roadmap_gaps(user: str, agent: str, run_id: str) -> dict:
     """Feature requests with high demand that are unplanned or under-prioritized."""
     return _safe(lambda: service.roadmap_gaps(_c(user, agent, run_id)))
 
 
-@kb_mcp.tool
 def search(user: str, agent: str, run_id: str, query: str, limit: int = 5) -> dict:
     """Keyword (BM25) search over document sections, permission-filtered."""
     return _safe(lambda: service.search(_c(user, agent, run_id), query, limit))
 
 
-@kb_mcp.tool
 def live_get(user: str, agent: str, run_id: str, object_id: str) -> dict:
     """Read any ontology object live from its source system (read-through, bypasses the KB copy).
     Same object ids, same typing, same policy as get_object."""
     return _safe(lambda: service.live_get(_c(user, agent, run_id), object_id))
 
 
-@kb_mcp.tool
 def propose_action(user: str, agent: str, run_id: str, action_type: str, params: dict, rationale: str) -> dict:
     """Propose a typed action (update_epic_priority | create_epic). Returns its status:
     denied, or pending_approval. Agents can never approve."""
     return _safe(lambda: service.propose_action(_c(user, agent, run_id), action_type, params, rationale))
 
 
-@kb_mcp.tool
 def execute_action(user: str, agent: str, run_id: str, action_id: str) -> dict:
     """Execute an APPROVED action: verify-then-act against the source, then call the target system."""
     return _safe(lambda: service.execute_action(_c(user, agent, run_id), action_id))
+
+
+_TOOLS = {f.__name__: f for f in (get_object, neighbors, feature_demand, roadmap_gaps, search, live_get,
+                                  propose_action, execute_action)}
+
+
+def build_server(agent: str | None = None) -> FastMCP:
+    """The gateway as an MCP server. With `agent`, tools/list shows only that agent's scope
+    (one filtered server per agent: the simplest per-caller filtering that works in-memory;
+    in production the identity comes from the OAuth token and a middleware does the same filter).
+    Hiding is UX/least-privilege only: every call is still policy-checked and audited in service.py."""
+    server = FastMCP("kb-gateway" if agent is None else f"kb-gateway:{agent}")
+    for name, fn in _TOOLS.items():
+        if agent is None or name in visible_tools(agent):
+            server.tool(fn)
+    return server
+
+
+kb_mcp = build_server()  # unfiltered: the gateway process itself; call-time policy still applies
 
 
 if __name__ == "__main__":
