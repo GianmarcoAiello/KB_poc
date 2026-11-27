@@ -1,8 +1,13 @@
 # local / private inputs (not part of the deliverable)
 *.pdf
 first_idea.txt
-docs/interview_prep.md
 .env
+# working files kept locally, outside the repo: the deliverables are docs/design.pdf and docs/ai-sdlc.md
+handoff.md
+.claude/
+docs/*
+!docs/design.pdf
+!docs/ai-sdlc.md
 # runtime
 .venv/
 __pycache__/
@@ -11,4 +16,3 @@ data/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
-!docs/design.pdf
