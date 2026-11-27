@@ -1,0 +1,48 @@
+{
+ "_note": "Canonical capability id -> lowercase substrings. A model capability string counts as that id if it contains any alias (after lowercasing). It must not match a different id. Edit with care: this is part of the label.",
+ "aliases": {
+  "sso": [
+   "sso",
+   "single sign",
+   "saml",
+   "oidc",
+   "federat",
+   "okta",
+   "identity provider",
+   "idp",
+   "sign-on",
+   "signon",
+   "s.s.o"
+  ],
+  "audit-log-export": [
+   "audit",
+   "activity log",
+   "log export",
+   "export logs"
+  ],
+  "bulk-catalogue-import": [
+   "csv",
+   "bulk import",
+   "catalogue import",
+   "catalog import",
+   "bulk catalog"
+  ],
+  "dark-mode": [
+   "dark"
+  ],
+  "scheduled-reports": [
+   "scheduled report",
+   "report scheduling",
+   "recurring report",
+   "weekly report",
+   "automated report",
+   "scheduled pdf",
+   "emailed report",
+   "pdf report",
+   "report schedul"
+  ],
+  "multi-currency-pricing": [
+   "currenc"
+  ]
+ }
+}

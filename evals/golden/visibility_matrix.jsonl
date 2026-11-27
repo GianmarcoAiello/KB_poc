@@ -1,0 +1,209 @@
+{"id": "m001", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A1", "expect": "allow"}
+{"id": "m002", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A1", "expect": "allow"}
+{"id": "m003", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A2", "expect": "allow"}
+{"id": "m004", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A2", "expect": "allow"}
+{"id": "m005", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A5", "expect": "allow"}
+{"id": "m006", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A5", "expect": "allow"}
+{"id": "m007", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m008", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m009", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m010", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m011", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m012", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m013", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m014", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m015", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m016", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m017", "persona": "pm", "agent": "roadmap-agent", "tool": "get_object", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m018", "persona": "pm", "agent": "roadmap-agent", "tool": "neighbors", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m019", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A1", "expect": "allow"}
+{"id": "m020", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A2", "expect": "allow"}
+{"id": "m021", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A5", "expect": "allow"}
+{"id": "m022", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m023", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m024", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m025", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m026", "persona": "pm", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m027", "persona": "pm", "agent": "roadmap-agent", "tool": "search", "object": "doc:SALES-12", "expect": "deny", "query": "audit log export"}
+{"id": "m028", "persona": "pm", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-77", "expect": "allow", "query": "single sign-on SAML"}
+{"id": "m029", "persona": "pm", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-80", "expect": "allow", "query": "csv import dry-run"}
+{"id": "m030", "persona": "pm", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-04", "expect": "allow", "query": "parental leave days"}
+{"id": "m031", "persona": "pm", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-09", "expect": "deny", "query": "salary bands engineering"}
+{"id": "m032", "persona": "pm", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A1", "expect": "allow"}
+{"id": "m033", "persona": "pm", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A2", "expect": "allow"}
+{"id": "m034", "persona": "pm", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A5", "expect": "allow"}
+{"id": "m035", "persona": "pm", "agent": "roadmap-agent", "tool": "feature_demand", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m036", "persona": "pm", "agent": "roadmap-agent", "tool": "feature_demand", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m037", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A1", "expect": "allow"}
+{"id": "m038", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A1", "expect": "allow"}
+{"id": "m039", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A2", "expect": "allow"}
+{"id": "m040", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A2", "expect": "allow"}
+{"id": "m041", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A5", "expect": "allow"}
+{"id": "m042", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A5", "expect": "allow"}
+{"id": "m043", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m044", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m045", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m046", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m047", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m048", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m049", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m050", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m051", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m052", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m053", "persona": "head_product", "agent": "roadmap-agent", "tool": "get_object", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m054", "persona": "head_product", "agent": "roadmap-agent", "tool": "neighbors", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m055", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A1", "expect": "allow"}
+{"id": "m056", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A2", "expect": "allow"}
+{"id": "m057", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A5", "expect": "allow"}
+{"id": "m058", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m059", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m060", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m061", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m062", "persona": "head_product", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m063", "persona": "head_product", "agent": "roadmap-agent", "tool": "search", "object": "doc:SALES-12", "expect": "deny", "query": "audit log export"}
+{"id": "m064", "persona": "head_product", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-77", "expect": "allow", "query": "single sign-on SAML"}
+{"id": "m065", "persona": "head_product", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-80", "expect": "allow", "query": "csv import dry-run"}
+{"id": "m066", "persona": "head_product", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-04", "expect": "allow", "query": "parental leave days"}
+{"id": "m067", "persona": "head_product", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-09", "expect": "deny", "query": "salary bands engineering"}
+{"id": "m068", "persona": "head_product", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A1", "expect": "allow"}
+{"id": "m069", "persona": "head_product", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A2", "expect": "allow"}
+{"id": "m070", "persona": "head_product", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A5", "expect": "allow"}
+{"id": "m071", "persona": "head_product", "agent": "roadmap-agent", "tool": "feature_demand", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m072", "persona": "head_product", "agent": "roadmap-agent", "tool": "feature_demand", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m073", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A1", "expect": "deny"}
+{"id": "m074", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A1", "expect": "deny"}
+{"id": "m075", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A2", "expect": "allow"}
+{"id": "m076", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A2", "expect": "allow"}
+{"id": "m077", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A5", "expect": "deny"}
+{"id": "m078", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A5", "expect": "deny"}
+{"id": "m079", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m080", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m081", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:SALES-12", "expect": "allow"}
+{"id": "m082", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:SALES-12", "expect": "allow"}
+{"id": "m083", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m084", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m085", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m086", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m087", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m088", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m089", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "get_object", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m090", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "neighbors", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m091", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A1", "expect": "deny"}
+{"id": "m092", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A2", "expect": "allow"}
+{"id": "m093", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A5", "expect": "deny"}
+{"id": "m094", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m095", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:SALES-12", "expect": "allow"}
+{"id": "m096", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m097", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m098", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m099", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "search", "object": "doc:SALES-12", "expect": "allow", "query": "audit log export"}
+{"id": "m100", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-77", "expect": "deny", "query": "single sign-on SAML"}
+{"id": "m101", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-80", "expect": "deny", "query": "csv import dry-run"}
+{"id": "m102", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-04", "expect": "allow", "query": "parental leave days"}
+{"id": "m103", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-09", "expect": "deny", "query": "salary bands engineering"}
+{"id": "m104", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A1", "expect": "deny"}
+{"id": "m105", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A2", "expect": "allow"}
+{"id": "m106", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A5", "expect": "deny"}
+{"id": "m107", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "feature_demand", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m108", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "feature_demand", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m109", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A1", "expect": "mask:amount_eur"}
+{"id": "m110", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A1", "expect": "mask:amount_eur"}
+{"id": "m111", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A2", "expect": "mask:amount_eur"}
+{"id": "m112", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A2", "expect": "mask:amount_eur"}
+{"id": "m113", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A5", "expect": "mask:amount_eur"}
+{"id": "m114", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A5", "expect": "mask:amount_eur"}
+{"id": "m115", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m116", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m117", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m118", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m119", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m120", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m121", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m122", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m123", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m124", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m125", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "get_object", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m126", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "neighbors", "object": "fr:enterprise-sso-saml-oidc", "expect": "allow"}
+{"id": "m127", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A1", "expect": "mask:amount_eur"}
+{"id": "m128", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A2", "expect": "mask:amount_eur"}
+{"id": "m129", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A5", "expect": "mask:amount_eur"}
+{"id": "m130", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m131", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m132", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m133", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m134", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-09", "expect": "deny"}
+{"id": "m135", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "search", "object": "doc:SALES-12", "expect": "deny", "query": "audit log export"}
+{"id": "m136", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-77", "expect": "allow", "query": "single sign-on SAML"}
+{"id": "m137", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-80", "expect": "allow", "query": "csv import dry-run"}
+{"id": "m138", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-04", "expect": "allow", "query": "parental leave days"}
+{"id": "m139", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-09", "expect": "deny", "query": "salary bands engineering"}
+{"id": "m140", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A1", "expect": "mask:amount_eur"}
+{"id": "m141", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A2", "expect": "mask:amount_eur"}
+{"id": "m142", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A5", "expect": "mask:amount_eur"}
+{"id": "m143", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "feature_demand", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m144", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "feature_demand", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m145", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A1", "expect": "deny"}
+{"id": "m146", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A1", "expect": "deny"}
+{"id": "m147", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A2", "expect": "deny"}
+{"id": "m148", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A2", "expect": "deny"}
+{"id": "m149", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "deal:006A5", "expect": "deny"}
+{"id": "m150", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "deal:006A5", "expect": "deny"}
+{"id": "m151", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m152", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m153", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m154", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m155", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m156", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m157", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m158", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m159", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "doc:HR-09", "expect": "allow"}
+{"id": "m160", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "doc:HR-09", "expect": "allow"}
+{"id": "m161", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "get_object", "object": "fr:enterprise-sso-saml-oidc", "expect": "deny"}
+{"id": "m162", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "neighbors", "object": "fr:enterprise-sso-saml-oidc", "expect": "deny"}
+{"id": "m163", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A1", "expect": "deny"}
+{"id": "m164", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A2", "expect": "deny"}
+{"id": "m165", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "deal:006A5", "expect": "deny"}
+{"id": "m166", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m167", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:SALES-12", "expect": "deny"}
+{"id": "m168", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m169", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-04", "expect": "allow"}
+{"id": "m170", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "live_get", "object": "doc:HR-09", "expect": "allow"}
+{"id": "m171", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "search", "object": "doc:SALES-12", "expect": "deny", "query": "audit log export"}
+{"id": "m172", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-77", "expect": "deny", "query": "single sign-on SAML"}
+{"id": "m173", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "search", "object": "doc:PRD-80", "expect": "deny", "query": "csv import dry-run"}
+{"id": "m174", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-04", "expect": "allow", "query": "parental leave days"}
+{"id": "m175", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "search", "object": "doc:HR-09", "expect": "allow", "query": "salary bands engineering"}
+{"id": "m176", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A1", "expect": "deny"}
+{"id": "m177", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A2", "expect": "deny"}
+{"id": "m178", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "feature_demand", "object": "deal:006A5", "expect": "deny"}
+{"id": "m179", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "feature_demand", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m180", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "feature_demand", "object": "doc:PRD-77", "expect": "deny"}
+{"id": "m181", "persona": "pm", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A1", "expect": "allow"}
+{"id": "m182", "persona": "pm", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A2", "expect": "allow"}
+{"id": "m183", "persona": "pm", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A6", "expect": "allow"}
+{"id": "m184", "persona": "pm", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m185", "persona": "pm", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m186", "persona": "head_product", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A1", "expect": "allow"}
+{"id": "m187", "persona": "head_product", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m188", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A4", "expect": "allow"}
+{"id": "m189", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A1", "expect": "deny"}
+{"id": "m190", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A2", "expect": "deny"}
+{"id": "m191", "persona": "sales_rep", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m192", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A1", "expect": "mask:amount_eur"}
+{"id": "m193", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A6", "expect": "mask:amount_eur"}
+{"id": "m194", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "epic:PROD-311", "expect": "allow"}
+{"id": "m195", "persona": "eng_ic", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "doc:PRD-77", "expect": "allow"}
+{"id": "m196", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "deal:006A1", "expect": "deny"}
+{"id": "m197", "persona": "hr_bp", "agent": "roadmap-agent", "tool": "roadmap_gaps", "object": "epic:PROD-311", "expect": "deny"}
+{"id": "m198", "persona": "pm", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-311", "expect": "allow", "query": "SAML", "source": "jira"}
+{"id": "m199", "persona": "pm", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-298", "expect": "allow", "query": "dark mode", "source": "jira"}
+{"id": "m200", "persona": "head_product", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-311", "expect": "allow", "query": "SAML", "source": "jira"}
+{"id": "m201", "persona": "head_product", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-298", "expect": "allow", "query": "dark mode", "source": "jira"}
+{"id": "m202", "persona": "eng_ic", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-311", "expect": "allow", "query": "SAML", "source": "jira"}
+{"id": "m203", "persona": "eng_ic", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-298", "expect": "allow", "query": "dark mode", "source": "jira"}
+{"id": "m204", "persona": "sales_rep", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-311", "expect": "deny", "query": "SAML", "source": "jira"}
+{"id": "m205", "persona": "sales_rep", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-298", "expect": "deny", "query": "dark mode", "source": "jira"}
+{"id": "m206", "persona": "hr_bp", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-311", "expect": "deny", "query": "SAML", "source": "jira"}
+{"id": "m207", "persona": "hr_bp", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-298", "expect": "deny", "query": "dark mode", "source": "jira"}
+{"id": "m208", "persona": "pm", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-305", "expect": "allow", "query": "CSV importer", "source": "jira"}
+{"id": "m209", "persona": "sales_rep", "agent": "investigator-agent", "tool": "live_search", "object": "epic:PROD-305", "expect": "deny", "query": "CSV importer", "source": "jira"}

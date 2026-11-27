@@ -1,0 +1,20 @@
+{"id": "e01", "fr_title": "Enterprise SSO (SAML/OIDC)", "expected_epic": "PROD-311", "split": "test"}
+{"id": "e02", "fr_title": "Single sign-on", "expected_epic": "PROD-311", "split": "dev"}
+{"id": "e03", "fr_title": "Bulk catalogue import", "expected_epic": "PROD-305", "split": "test"}
+{"id": "e04", "fr_title": "Dark mode", "expected_epic": "PROD-298", "split": "dev"}
+{"id": "e05", "fr_title": "Dark theme for dim environments", "expected_epic": "PROD-298", "split": "test"}
+{"id": "e06", "fr_title": "Audit log export", "expected_epic": null, "split": "test"}
+{"id": "e07", "fr_title": "Scheduled PDF reports", "expected_epic": null, "split": "test"}
+{"id": "e08", "fr_title": "Multi-currency pricing", "expected_epic": null, "split": "dev"}
+{"id": "e09", "fr_title": "Offline mode for the mobile app", "expected_epic": null, "split": "test"}
+{"id": "e10", "fr_title": "SCIM user provisioning", "expected_epic": "PROD-324", "split": "test"}
+{"id": "e11", "fr_title": "Role-based permissions in the admin console", "expected_epic": "PROD-320", "split": "dev"}
+{"id": "e12", "fr_title": "White-label branding", "expected_epic": "PROD-323", "split": "test"}
+{"id": "e13", "fr_title": "Real-time change notifications for store managers", "expected_epic": null, "split": "test", "tags": ["boundary", "near_miss"]}
+{"id": "e14", "fr_title": "Reporting dashboard for regional managers", "expected_epic": null, "split": "dev", "tags": ["boundary", "near_miss"]}
+{"id": "e15", "fr_title": "Login via Google accounts", "expected_epic": "PROD-311", "split": "test", "tags": ["boundary", "ambiguous"]}
+{"id": "e16", "fr_title": "Custom colour themes per customer", "expected_epic": "PROD-323", "split": "test", "tags": ["boundary", "ambiguous"]}
+{"id": "e17", "fr_title": "Download the product catalogue as a spreadsheet", "expected_epic": "PROD-322", "split": "test", "tags": ["boundary", "paraphrase"]}
+{"id": "e18", "fr_title": "Per-store admin permissions", "expected_epic": "PROD-320", "split": "dev", "tags": ["boundary", "ambiguous"]}
+{"id": "e19", "fr_title": "Automatic user deprovisioning when employees leave", "expected_epic": "PROD-324", "split": "test", "tags": ["boundary", "ambiguous"]}
+{"id": "e20", "fr_title": "Import the catalogue directly from our ERP", "expected_epic": null, "split": "test", "tags": ["boundary", "near_miss"]}

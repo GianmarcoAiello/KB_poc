@@ -1,0 +1,24 @@
+{"id": "c01", "capability": "single sign-on", "expected_group": "sso", "split": "test"}
+{"id": "c02", "capability": "SAML login", "expected_group": "sso", "split": "test"}
+{"id": "c03", "capability": "OIDC integration", "expected_group": "sso", "split": "dev"}
+{"id": "c04", "capability": "log in with Okta", "expected_group": "sso", "split": "test"}
+{"id": "c05", "capability": "SSO via Azure AD", "expected_group": "sso", "split": "test"}
+{"id": "c06", "capability": "audit log export", "expected_group": "audit-log-export", "split": "dev"}
+{"id": "c07", "capability": "export audit trail", "expected_group": "audit-log-export", "split": "test"}
+{"id": "c08", "capability": "activity log download", "expected_group": "audit-log-export", "split": "test"}
+{"id": "c09", "capability": "bulk CSV import of store catalogue", "expected_group": "bulk-catalogue-import", "split": "dev"}
+{"id": "c10", "capability": "CSV upload of the store list", "expected_group": "bulk-catalogue-import", "split": "test"}
+{"id": "c11", "capability": "dark mode", "expected_group": "dark-mode", "split": "test"}
+{"id": "c12", "capability": "dark theme", "expected_group": "dark-mode", "split": "dev"}
+{"id": "c13", "capability": "scheduled PDF reports", "expected_group": "scheduled-reports", "split": "test"}
+{"id": "c14", "capability": "weekly emailed reports", "expected_group": "scheduled-reports", "split": "test"}
+{"id": "c15", "capability": "multi-currency pricing", "expected_group": "multi-currency-pricing", "split": "dev"}
+{"id": "c16", "capability": "SCIM user provisioning", "expected_group": "scim-provisioning", "split": "test"}
+{"id": "c17", "capability": "role-based access control for admins", "expected_group": "rbac-admin", "split": "test"}
+{"id": "c18", "capability": "login with the company identity provider", "expected_group": "sso", "split": "test", "tags": ["boundary"]}
+{"id": "c19", "capability": "export of user activity for auditors", "expected_group": "audit-log-export", "split": "test", "tags": ["boundary"]}
+{"id": "c20", "capability": "download the catalogue as an Excel file", "expected_group": "catalogue-export", "split": "dev", "tags": ["boundary"]}
+{"id": "c21", "capability": "import users from a CSV file", "expected_group": "user-import", "split": "test", "tags": ["boundary"]}
+{"id": "c22", "capability": "dark theme for the mobile app", "expected_group": "dark-mode", "split": "test", "tags": ["boundary"]}
+{"id": "c23", "capability": "automatic user provisioning from the company directory", "expected_group": "scim-provisioning", "split": "test", "tags": ["boundary"]}
+{"id": "c24", "capability": "per-store permissions for admins", "expected_group": "rbac-admin", "split": "dev", "tags": ["boundary"]}
