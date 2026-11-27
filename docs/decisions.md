@@ -312,6 +312,25 @@ The write-up describes the process as it actually happened:
 ### D-094 · Separation of duties on approvals — Accepted
 An action's requester can never approve it. `execute_action` is limited to the run that proposed it, and the requester's rights are re-checked at execution. Execution claims the action atomically (`approved → executing`), so writes are at most once. Denials are committed to the audit before the error is raised.
 
+
+### D-095 · Central registry for external connections and models — Accepted
+**Context.** Action types point at tools on external MCP servers (Jira, mail, calendar, CRM). Agents and the pipeline call LLMs. Without a central point, every app would hold its own vendor credentials, provider keys and quotas, and nobody would know who calls what.
+**Decision.** There are two catalogs and three gateways.
+- **Catalog of external tools** (what exists): one entry per external MCP server. Each entry holds the connection, the credentials (in the gateway, never in apps), the owner, the tools exposed (allow-list), and rate limits. Owned by Platform + Security.
+- **Registry of action types** (what agents may do): a curated subset with governance attached (D-032, D-093). Owned by domain owners. A vendor tool never becomes an action automatically.
+- **Three gateways:**
+  - **KB gateway** (ours): data, policy, action semantics.
+  - **MCP gateway** (bought): connection registry, secrets, tool allow-list, rate limits.
+  - **Model gateway** (bought): a single OpenAI-compatible endpoint, routing and fallbacks, per-team or per-agent keys and budgets, logging of every call.
+- **Only the action gateway's service principal** may execute tools on the MCP gateway. Agents get no grant there, otherwise they would bypass policy, approvals and verify-then-act.
+**Technology.** The MCP gateway and the model gateway are separate *roles*, but in practice they can be **one component**:
+  - **Unity Gateway** on Databricks: MCP services and model services as Unity Catalog securables, with grants, rate limits, budgets and inference tables.
+  - **LiteLLM** outside Databricks: proxy for models plus an MCP gateway, with virtual keys and budgets.
+  
+  One product means one place for credentials, grants, quotas and logs. The split stays logical, so the product can change without touching agents or the KB gateway. The choice follows the platform decision (D-061).
+**POC.** `kb/llm.py` is already the single point for LLM calls (OpenAI-compatible `LLM_BASE_URL`): moving to a model gateway only changes configuration. The MCP server registry is hardcoded in `kb/gateway/mcp_client.py` (two in-process servers, no credentials). This is a stated simplification.
+**Rejected.** Agents calling vendor MCP servers or LLM providers directly (keys spread across apps, no quotas, no single audit). Making the vendor gateway the agents' entry point (it governs *which tool*, not *which record*, approvals or verify-then-act; see §5.1).
+
 ---
 
 ## 10. Risk register (seed)

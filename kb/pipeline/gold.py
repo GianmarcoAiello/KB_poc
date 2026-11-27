@@ -110,7 +110,7 @@ def _build_deal(conn, run_id, source_id, changed: set):
         set_link(conn, run_id, did, "for", cust, 1.0, "deterministic:account_id", lineage)
 
     # G2: extract the demand signal (AI fact with provenance)
-    signal = llm.extract_demand_signal(conn, note, bool(row["is_lost"]))
+    signal = llm.extract_demand_signal(conn, note, bool(row["is_lost"]), run_id)
     old_frs = {r[2] for r in drop_links(conn, run_id, src=did, rel="signals")}
     changed.update(old_frs)
     if not signal["capability"]:
@@ -118,7 +118,7 @@ def _build_deal(conn, run_id, source_id, changed: set):
     # G3: cluster into a canonical feature request
     catalogue = [{"id": r["object_id"], "title": loads(r["props"])["title"]}
                  for r in conn.execute("SELECT * FROM gold_object WHERE type='FeatureRequest' AND is_deleted=0")]
-    assignment = llm.assign_feature_request(conn, signal["capability"], catalogue)
+    assignment = llm.assign_feature_request(conn, signal["capability"], catalogue, run_id)
     fr_id = assignment["feature_request_id"]
     if assignment.get("is_new") or not conn.execute("SELECT 1 FROM gold_object WHERE object_id=?", (fr_id,)).fetchone():
         upsert_object(conn, run_id, fr_id, "FeatureRequest",
@@ -181,7 +181,7 @@ def _link_pass(conn, run_id, changed: set) -> None:
              for r in conn.execute("SELECT * FROM gold_object WHERE type='Epic' AND is_deleted=0")]
     for fr in conn.execute("SELECT * FROM gold_object WHERE type='FeatureRequest' AND is_deleted=0").fetchall():
         title = loads(fr["props"])["title"]
-        match = llm.match_epic(conn, title, epics)
+        match = llm.match_epic(conn, title, epics, run_id)
         existing = conn.execute("SELECT src FROM gold_link WHERE rel='implements' AND dst=?", (fr["object_id"],)).fetchall()
         target = f"epic:{match['epic_key']}" if match["epic_key"] else None
         for e in existing:

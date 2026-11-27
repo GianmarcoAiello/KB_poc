@@ -23,7 +23,7 @@
     {% if a.status == 'pending_approval' %}
       <form class="row" hx-post="/actions/{{ a.action_id }}/decide" hx-target="#run">
         <input type="hidden" name="run_id" value="{{ run.run_id }}">
-        <select name="approver">{% for pid, p in personas.items() %}<option value="{{ pid }}">approve as {{ p.name }}</option>{% endfor %}</select>
+        <select name="approver">{% for pid, p in personas.items() %}<option value="{{ pid }}" {% if 'roadmap-approvers' in p.groups %}selected{% endif %}>decide as {{ p.name }}</option>{% endfor %}</select>
         <input type="text" name="note" placeholder="note (e.g. reason)">
         <button name="decision" value="approve">Approve</button>
         <button name="decision" value="reject" class="danger">Reject</button>

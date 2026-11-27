@@ -127,19 +127,16 @@ def _fake_draft(state: State) -> list[dict]:
 def draft(state: State) -> State:
     if not state.get("gaps"):
         return {"proposals": [], "trace": _t("draft", "no roadmap gaps visible to this user: nothing to propose")}
-    if llm.provider() == "fake":
-        proposals = _fake_draft(state)
-    else:
-        prompt = (
-            "You are a roadmap analyst agent. Given roadmap gaps (feature requests with demand that are unplanned or "
-            "under-prioritized), propose at most one action per gap: raise an existing epic's priority "
-            "(update_epic_priority, P1 for very high demand, else P2) or create a new epic (create_epic). "
-            "Do not repeat proposals that past decisions rejected unless the evidence grew materially since; respect their "
-            "reasons. Cite evidence in rationale.\n"
-            f"GAPS: {state['gaps']}\nCONTEXT: {state['context']}\nPAST DECISIONS (memory): {state.get('memory', [])}"
-        )
-        result = llm.structured(config.LLM_AGENT_MODEL, Proposals).invoke(prompt)
-        proposals = [p.model_dump() for p in result.proposals]
+    prompt = (
+        "You are a roadmap analyst agent. Given roadmap gaps (feature requests with demand that are unplanned or "
+        "under-prioritized), propose at most one action per gap: raise an existing epic's priority "
+        "(update_epic_priority, P1 for very high demand, else P2) or create a new epic (create_epic). "
+        "Do not repeat proposals that past decisions rejected unless the evidence grew materially since; respect their "
+        "reasons. Cite evidence in rationale.\n"
+        f"GAPS: {state['gaps']}\nCONTEXT: {state['context']}\nPAST DECISIONS (memory): {state.get('memory', [])}"
+    )
+    out = llm.invoke("agent", prompt, Proposals, run_id=state["run_id"], fake=lambda: _fake_draft(state))
+    proposals = out if isinstance(out, list) else [p.model_dump() for p in out.proposals]
     return {"proposals": proposals,
             "trace": _t("draft", f"LLM drafted {len(proposals)} proposal(s)", proposals=proposals)}
 
@@ -219,19 +216,19 @@ def report(state: State) -> State:
              + (f" ({a['result']['reason']})" if a["status"] == "aborted" and a.get("result") else "")
              for a in state.get("actions", [])]
     demand, live = _live_demand(state)
-    if llm.provider() == "fake" or not state.get("actions"):
-        memo = "Roadmap review\n\nTop demand:\n" + "\n".join(
-            f"- {r['title']}: score {r['score']}, {r['customers']} customers, epic "
-            + (f"{r['epic']['key']} P{r['epic']['priority']}" + (" (live)" if r["epic"].get("source") == "live" else "")
-               if r["epic"] else "none")
-            for r in demand[:5]) + "\n\nActions:\n" + ("\n".join(lines) or "- none")
+    fallback = "Roadmap review\n\nTop demand:\n" + "\n".join(
+        f"- {r['title']}: score {r['score']}, {r['customers']} customers, epic "
+        + (f"{r['epic']['key']} P{r['epic']['priority']}" + (" (live)" if r["epic"].get("source") == "live" else "")
+           if r["epic"] else "none")
+        for r in demand[:5]) + "\n\nActions:\n" + ("\n".join(lines) or "- none")
+    if not state.get("actions"):
+        memo = fallback
     else:
         prompt = ("Write a short roadmap review memo (max 150 words, markdown) for the product team. "
                   "Epics marked source='live' were just re-read from Jira: their priority/status is the current "
                   "truth and overrides anything else. If an action was aborted, say why using the live state.\n"
                   f"Demand: {demand[:5]}\nActions and outcomes: {lines}")
-        memo = llm.chat(config.LLM_AGENT_MODEL).invoke(prompt).content
-        memo = memo if isinstance(memo, str) else str(memo)
+        memo = llm.invoke("agent", prompt, run_id=state["run_id"], fake=lambda: fallback)
     with session() as conn:
         conn.execute("INSERT INTO agent_memory (agent, user, kind, content, at) VALUES (?,?,?,?,?)",
                      (AGENT, state["user"], "run_outcome", "; ".join(lines) or "no actions", now()))

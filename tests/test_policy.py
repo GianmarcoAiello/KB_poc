@@ -76,3 +76,37 @@ def test_live_get_is_generic_and_policy_checked():
 def test_search_filters_before_limiting():
     hits = service.search(Caller("sales_rep", AGENT, "t"), "audit log export sso saml", limit=1)["hits"]
     assert len(hits) == 1
+
+
+# ── Tool visibility: tools/list shows only the agent's scope (call-time checks remain) ──
+def _listed(agent: str) -> set:
+    import asyncio
+    from kb.gateway.mcp_client import list_tools
+    return set(asyncio.run(list_tools(f"kb:{agent}")))
+
+
+def test_roadmap_agent_sees_exactly_its_scope():
+    from kb.config import AGENTS
+    scope = AGENTS["roadmap-agent"]
+    assert _listed("roadmap-agent") == set(scope["read_tools"]) | {"propose_action", "execute_action"}
+
+
+def test_read_only_agent_sees_fewer_tools():
+    seen = _listed("briefing-agent")
+    assert seen == {"get_object", "search"}
+    assert seen < _listed("roadmap-agent")
+    assert _listed("no-such-agent") == set()
+
+
+def test_hidden_tool_called_directly_is_still_denied_and_audited():
+    from kb.db import session
+    from kb.gateway.mcp_client import call_tool_sync
+    assert "propose_action" not in _listed("briefing-agent")
+    out = call_tool_sync("kb", "propose_action", {"user": "pm", "agent": "briefing-agent", "run_id": "hid-1",
+                                                  "action_type": "create_epic", "params": {"summary": "x"}, "rationale": "x"})
+    assert out["status"] == "denied" and "agent_scope" in out["decision_note"]
+    out = call_tool_sync("kb", "feature_demand", {"user": "pm", "agent": "briefing-agent", "run_id": "hid-1"})
+    assert out["denied"] is True and "agent_scope" in out["rule"]
+    with session() as conn:
+        rows = conn.execute("SELECT decision FROM audit WHERE run_id='hid-1' AND decision='deny'").fetchall()
+    assert len(rows) >= 2

@@ -15,10 +15,11 @@ from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
 from agent import runner
-from kb import config
+from kb import config, model_gateway
 from kb.db import loads, session
 from kb.gateway import service
-from kb.gateway.policy import Caller
+from kb.gateway.connections import registry
+from kb.gateway.policy import Caller, visible_tools
 from kb.pipeline.run import run as run_pipeline
 from sources import mutate
 
@@ -145,3 +146,15 @@ def panel_audit(request: Request):
     with session() as conn:
         rows = [dict(r) for r in conn.execute("SELECT * FROM audit ORDER BY seq DESC LIMIT 40")]
     return templates.TemplateResponse(request, "audit.html", _ctx(request, rows=rows))
+
+
+# ── Gateways: MCP gateway registry, per-agent tool visibility, model gateway usage ──
+@app.get("/gateways", response_class=HTMLResponse)
+def gateways(request: Request):
+    with session() as conn:
+        denied = [dict(r) for r in conn.execute(
+            "SELECT * FROM audit WHERE event='mcp_gateway' AND decision='deny' ORDER BY seq DESC LIMIT 10")]
+    agents = [{"name": n, "tools": visible_tools(n), "action_types": a["action_types"]} for n, a in config.AGENTS.items()]
+    return templates.TemplateResponse(request, "gateways.html", {
+        "request": request, "connections": [c.public() for c in registry().connections.values()],
+        "denied": denied, "agents": agents, "llm": model_gateway.summary(), "provider": config.LLM_PROVIDER})

@@ -9,7 +9,7 @@
 
 **Problem.** A global company keeps its operational knowledge in many department-owned systems. These systems have no common schema and change continuously. The goal is AI agents that **automate workflows across departments**, and those agents need knowledge that is accurate, current and authorized *at the moment they act*.
 
-**Proposal in one paragraph.** We ingest every source through one connector contract into a layered data plane: **bronze → silver → gold → serving views**. Gold is an **ontology**: typed business objects and links, resolved across departments, each carrying provenance and effective permissions. Agents never see the sources directly. They go through a single **MCP gateway** that offers read tools (objects, metrics, search, live read-through) and **typed action types**. A policy check runs on every call and computes *user ∩ agent scope*. Writes pass through an action gateway: it validates the action, requests human approval where needed, re-verifies the target against the source, executes, and audits. Lineage carries every change and delete forward through the layers, so the system maintains itself.
+**Proposal in one paragraph.** We ingest every source through one connector contract into a layered data plane: **bronze → silver → gold → serving views**. Gold is an **ontology**: typed business objects and links, resolved across departments, each carrying provenance and effective permissions. Agents never see the sources directly. They go through a single **KB gateway** that offers read tools (objects, metrics, search, live read-through) and **typed action types**. A policy check runs on every call and computes *user ∩ agent scope*. Writes pass through an action gateway: it validates the action, requests human approval where needed, re-verifies the target against the source, executes, and audits. Lineage carries every change and delete forward through the layers, so the system maintains itself.
 
 **Three ideas this design defends:**
 1. **RAG is not the core.** Workflow agents need objects, relations, state and permitted actions, so retrieval is one tool among several (§1).
@@ -63,9 +63,10 @@ The **Known** column comes from the brief. The **Assumed** column holds our own 
 | Gold (ontology) | Cross-department business objects and links, with provenance and effective permissions | D-003, D-020, D-022 |
 | AI enrichment | Fact extraction, clustering and entity resolution, with versioned prompts | D-021 |
 | Serving views | Rebuildable projections optimized per access pattern | D-020 |
-| MCP gateway | Single entry point for agents: authentication, tool scoping, rate and cost limits | D-030 |
+| KB gateway | Single entry point for agents: authentication, tool scoping, rate and cost limits | D-030 |
 | Policy | Computes effective permission = source ACL ∩ attribute overlay ∩ agent scope | D-031 |
 | Action gateway | Typed writes: schema, preconditions, idempotency, approval, verify-then-act, execution | D-032, D-033 |
+| MCP + model gateway | Registry of external MCP connections and secrets; single entry point for LLM calls, with routing and budgets | D-095 |
 | Agent runtime | Reference consumer: run state, memory, approval inbox | D-040, D-041 |
 | Audit | Append-only trace per run | D-042 |
 | Eval & monitoring | Data, knowledge and agent quality; automatic responses to failures | D-070 |
@@ -79,7 +80,7 @@ sequenceDiagram
   participant SRC as Source (CRM)
   participant C as Connector
   participant P as Pipeline (B→S→G→V)
-  participant GW as MCP gateway + policy
+  participant GW as KB gateway + policy
   participant A as Agent
   participant H as Approver
   participant AG as Action gateway
@@ -94,7 +95,7 @@ sequenceDiagram
   AG->>H: approval request with preview
   H-->>AG: approve / reject
   AG->>J: verify-then-act: re-read target
-  AG->>J: execute (MCP, on behalf of user)
+  AG->>J: execute (via MCP gateway, on behalf of user)
   AG-->>A: result
   J-->>C: change flows back through ingestion
 ```
@@ -249,6 +250,28 @@ There is one append-only trace per run. It records:
 
 From this trace we can replay *what the agent knew when it acted*.
 
+### 5.6 External connections and models (D-095)
+
+Actions write through external MCP servers (Jira, mail, calendar, CRM). Agents and the pipeline call LLMs. Both are managed centrally, with **two catalogs** kept apart:
+
+| | Catalog of external tools | Registry of action types |
+|---|---|---|
+| Answers | What exists | What agents may do, and under which rules |
+| Entry | Connection, credentials, owner, tools exposed (allow-list), rate limits | Required groups, approval level, approvers, fields to verify, mapping to a tool |
+| Seen by | The action gateway only | Agents, within their scope |
+| Owner | Platform + Security | Domain owners |
+
+A vendor tool never becomes an action automatically: someone decides its risk level, its approvers and what to verify first. This keeps hundreds of vendor tools out of the LLM's hands.
+
+The roles map to three gateways:
+- **KB gateway (ours).** The agents' only entry point: data, policy, action semantics (§5.1–5.3).
+- **MCP gateway (bought).** Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the action gateway's service principal may execute tools here; agents get no grant, so they cannot bypass policy, approvals or verify-then-act.
+- **Model gateway (bought).** A single OpenAI-compatible endpoint for every LLM call. It provides routing and fallbacks, per-team or per-agent keys and budgets, and a log of every call that also feeds evaluation (§9). Provider keys live only here. Calls carry a role (extraction or agent), so cheap and strong models get separate budgets and routing.
+
+**One product can play both bought roles.** The MCP gateway and the model gateway are separate roles, but the technology choice can collapse them into one component. **Unity Gateway** does this on Databricks: MCP services and model services are Unity Catalog securables, with grants, rate limits, budgets and inference tables. **LiteLLM** does it outside Databricks: a model proxy plus an MCP gateway, with virtual keys and budgets. One product means one place for credentials, grants, quotas and logs. The split stays logical, so the product can change without touching agents or the KB gateway.
+
+**Why not let the vendor gateway be the agents' entry point?** It governs *which tool* a principal may call. It does not govern *which record* (source ACL ∩ agent scope), approvals with separation of duties, or verify-then-act. Those stay in the KB gateway.
+
 ---
 
 ## 6. Self-maintenance
@@ -308,7 +331,8 @@ From this trace we can replay *what the agent knew when it acted*.
 | Metrics | Governed definitions | Lakehouse metric views | Cube / dbt semantic layer | Data Platform |
 | Search | Hybrid search, permission filter | Lakehouse vector search + our permission filter | OpenSearch / pgvector | AI Platform |
 | Policy | user ∩ agent, ABAC, explainable decisions | Cerbos/OpenFGA as the policy decision point, plus catalog row filters | Catalog ABAC only (doesn't cover agent scope) | Security |
-| Gateway | MCP + REST, tool scoping, quotas | Owned MCP gateway (+ vendor AI gateway for model traffic) | Vendor MCP gateway only (less control over actions) | AI Platform + Security |
+| KB gateway | MCP + REST, tool scoping, record-level policy, actions | Owned gateway | Vendor MCP gateway only (no record-level policy or action semantics) | AI Platform + Security |
+| MCP + model gateway (D-095) | External MCP registry and secrets, tool allow-list; LLM routing, fallbacks, budgets, call logs | **One component:** Unity Gateway (on Databricks) or LiteLLM (otherwise) | Separate products per role (e.g. a cloud MCP gateway + a model proxy), if the org already runs one | AI Platform + Security + FinOps |
 | Agent runtime | Checkpoints, interrupts, durable execution | LangGraph + Postgres; Temporal when needed | Vendor-managed agents (churn risk) | AI Platform |
 | Eval & tracing | Traces, LLM judges, monitoring | MLflow | Langfuse / Phoenix | AI Platform |
 | LLMs | Tool use, cost tiers | Provider-agnostic; small model for extraction, frontier model for agents | Single vendor | AI Platform + Procurement |
@@ -401,10 +425,12 @@ From this trace we can replay *what the agent knew when it acted*.
 | `policy.py` | Policy engine (PDP) + catalog ABAC |
 | FastMCP `kb-gateway`, in-memory transport; runtime passes identity | Gateway: MCP over HTTP with OAuth tokens, quotas, HA, tool hiding per agent |
 | `jira_mock_mcp.py` | Vendor MCP connectors, on behalf of the user |
+| Hardcoded MCP server registry (`kb/gateway/mcp_client.py`) | MCP gateway: registered connections, secrets, tool allow-list (Unity Gateway or LiteLLM) |
+| `kb/llm.py`, OpenAI-compatible `LLM_BASE_URL` | Model gateway: same client, `LLM_BASE_URL` points at the gateway |
 | LangGraph + SQLite checkpointer (`agent/`) | LangGraph + Postgres; Temporal for long-running work |
 | `audit` table | Append-only audit store + tracing (e.g. MLflow) |
 | `pytest` gates | CI gates + online monitoring |
 
-**Simplifications that do not change the architecture:** personas instead of tokens, one change-detection method, in-process MCP, a single SQLite file.
+**Simplifications that do not change the architecture:** personas instead of tokens, one change-detection method, in-process MCP, a hardcoded MCP server registry, a single SQLite file.
 
 **Simplifications that do:** none intended. Every production component has a POC counterpart with the same interface.

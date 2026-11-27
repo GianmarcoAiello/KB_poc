@@ -51,7 +51,12 @@ AGENTS = {
     "roadmap-agent": {
         "read_tools": ["get_object", "neighbors", "feature_demand", "roadmap_gaps", "search", "live_get"],
         "action_types": ["update_epic_priority", "create_epic"],
-    }
+    },
+    # read-only agent: no action types, so it never sees propose_action / execute_action
+    "briefing-agent": {
+        "read_tools": ["get_object", "search"],
+        "action_types": [],
+    },
 }
 
 # --- Action types (D-032/D-033) ----------------------------------------------
@@ -96,3 +101,8 @@ LLM_MODEL = os.getenv("LLM_MODEL") or "openai/gpt-6-luna"
 # Optional per-role overrides (cheap model for pipeline extraction, stronger one for the agent)
 LLM_EXTRACTION_MODEL = os.getenv("LLM_EXTRACTION_MODEL") or LLM_MODEL
 LLM_AGENT_MODEL = os.getenv("LLM_AGENT_MODEL") or LLM_MODEL
+
+# Model gateway stand-in (D-095): role -> model, and a hard cap on LLM calls per run
+# (a run is an agent run or an ingestion run). A looping agent fails loudly instead of burning budget.
+LLM_ROLES = {"extraction": LLM_EXTRACTION_MODEL, "agent": LLM_AGENT_MODEL}
+LLM_MAX_CALLS_PER_RUN = int(os.getenv("LLM_MAX_CALLS_PER_RUN", "60"))
