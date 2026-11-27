@@ -8,13 +8,14 @@ gateway exactly like any other consumer would. It holds no business logic.
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from agent import runner
+from agent import investigator, runner
 from kb import config, model_gateway
 from kb.db import loads, session
 from kb.gateway import service
@@ -35,6 +36,17 @@ MUTATIONS = {
     "jira": ("Someone sets PROD-311 to P2 directly in Jira (KB not refreshed)",
              lambda: mutate.set_epic_priority("PROD-311", "P2"), False),
 }
+
+
+# Example questions for /ask: (persona, question). The last two show permission-dependent answers.
+EXAMPLES = [
+    ("pm", "Which customers are blocked by PROD-311, and is its status in Jira current?"),
+    ("pm", "Why is deal 006A2 stalled, and what do we know about it?"),
+    ("pm", "Should we raise the priority of PROD-311? Check Jira first."),
+    ("sales_rep", "How many days of parental leave do we offer?"),
+    ("eng_ic", "What are the salary bands for engineers?"),
+    ("hr_bp", "What are the salary bands for engineers?"),
+]
 
 
 def _ctx(request: Request, **kw) -> dict:
@@ -93,6 +105,11 @@ def decide(request: Request, action_id: str, run_id: str = Form(...), decision: 
         service.decide_action(approver, action_id, decision == "approve", note)
     except service.PolicyDenied as exc:
         error = f"{approver} cannot approve: {exc.rule}"
+    if investigator.is_run(run_id):  # investigator run: no paused graph; the runtime executes what was approved
+        if investigator.execute_approved(run_id):
+            run_pipeline()  # the executed change flows back into the KB
+        return templates.TemplateResponse(request, "ask_run.html", _ctx(request, res=investigator.result(run_id), error=error),
+                                          headers=REFRESH)
     state = runner.status(run_id)
     pending = [a for a in service.list_actions(run_id) if a["status"] == "pending_approval"]
     if state["waiting"] and not pending:
@@ -100,6 +117,27 @@ def decide(request: Request, action_id: str, run_id: str = Form(...), decision: 
         run_pipeline()  # executed actions changed Jira: pull the change back in (closing the loop)
     return templates.TemplateResponse(request, "run.html", _ctx(request, run=state, error=error,
                                                                 persona=state["values"].get("user")), headers=REFRESH)
+
+
+# ── Investigator agent (ReAct): runs in a thread, the page polls its trajectory ──
+@app.get("/ask", response_class=HTMLResponse)
+def ask_page(request: Request):
+    if not config.DB_PATH.exists():
+        mutate.reset()
+        run_pipeline()
+    return templates.TemplateResponse(request, "ask.html", _ctx(request, examples=EXAMPLES))
+
+
+@app.post("/ask", response_class=HTMLResponse)
+def ask_start(request: Request, persona: str = Form(...), question: str = Form(...)):
+    run_id = investigator.begin(persona, question.strip())
+    threading.Thread(target=investigator.investigate, args=(persona, question.strip(), run_id), daemon=True).start()
+    return templates.TemplateResponse(request, "ask_run.html", _ctx(request, res=investigator.result(run_id)))
+
+
+@app.get("/ask/{run_id}", response_class=HTMLResponse)
+def ask_poll(request: Request, run_id: str):
+    return templates.TemplateResponse(request, "ask_run.html", _ctx(request, res=investigator.result(run_id)))
 
 
 # ── Panels ───────────────────────────────────────────────────────────────────

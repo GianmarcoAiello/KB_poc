@@ -10,10 +10,11 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime, timezone
 
-from kb.config import ACTION_TYPES, DEMAND_CUSTOMER_WEIGHT, DEMAND_LOST_WEIGHT, GAP_SCORE_THRESHOLD
+from kb.config import ACTION_TYPES, LIVE_READS, DEMAND_CUSTOMER_WEIGHT, DEMAND_LOST_WEIGHT, GAP_SCORE_THRESHOLD
 from kb.connectors.sources import CONNECTORS
 from kb.db import dumps, loads, now, session
 from kb.gateway import audit
+from kb.gateway.connections import ConnectionDenied
 from kb.gateway.mcp_client import call_external_sync
 from kb.gateway.policy import (Caller, can_see, check_action, check_approver, check_execute, check_tool,
                                sees_commercial)
@@ -182,31 +183,58 @@ def search(caller: Caller, query: str, limit: int = 5) -> dict:
                                  "section": r["section"], "snippet": r["snip"], "bm25": round(r["score"], 3)})
                     if len(hits) >= limit:
                         break
-        return {"query": query, "hits": hits}
+        out = {"query": query, "hits": hits}
+        if not hits:  # same wording whether nothing exists or nothing is permitted: no existence leak
+            out["reason"] = "no matching document is visible to you (documents you may not read are never listed)"
+        return out
 
 
 _SILVER_TO_SOURCE = {table: key for key, (table, _) in silver.TABLES.items()}
+READ_PRINCIPAL = "kb-gateway-read"   # registry principal for agents' live reads (writes use "action-gateway")
 
 
-def _live_record(conn, object_id: str) -> dict | None:
-    """Generic read-through for ANY ontology object: the gold lineage says which source record it
-    came from, the connector registry fetches it live, and the same silver normalizer types it.
-    One function for every object type: no per-object live tools."""
-    row = _gold(conn, object_id)
-    if row is None:
-        return None
-    table, source_id = loads(row["lineage"])[0].split("@")[0].split(":", 1)
-    source_key = _SILVER_TO_SOURCE.get(table)
-    if source_key is None:
-        return None  # derived objects (e.g. FeatureRequest) have no single source record
-    connector = CONNECTORS[source_key]()
-    payload = connector.get(source_id)
-    if payload is None:
-        return {"deleted_at_source": True, "acl": loads(row["acl"])}
-    cols = silver.TABLES[source_key][1](payload, connector.acl(source_id))
+def _external(caller: Caller, principal: str, server: str, tool: str, args: dict) -> dict:
+    """The only way the KB gateway reaches a source system: through the MCP gateway registry, which
+    checks the principal and the allow-list and audits the call. A denial surfaces as a policy denial."""
+    try:
+        return call_external_sync(caller, server, tool, args, principal)
+    except ConnectionDenied as exc:  # already audited by the registry (event `mcp_gateway`)
+        raise PolicyDenied(exc.rule) from exc
+
+
+def _typed(source_key: tuple, source_id: str, payload: dict) -> dict:
+    """Vendor answer (raw record + source-native permissions) -> the same typed columns silver holds."""
+    cols = silver.TABLES[source_key][1](payload["record"], payload["permissions"])
     rec = {k: (loads(v) if k in ("acl", "labels", "pii", "sections") else v) for k, v in cols.items()}
     rec["source_id"] = source_id
     return rec
+
+
+def _live_record(caller: Caller, principal: str, gold_row) -> dict | None:
+    """Generic read-through for ANY ontology object: the gold lineage says which source record it
+    came from, `config.LIVE_READS` says which registry server/tool reads it, and the same silver
+    normalizer types it. One function for every object type: no per-object live tools."""
+    if gold_row is None:
+        return None
+    table, source_id = loads(gold_row["lineage"])[0].split("@")[0].split(":", 1)
+    source_key = _SILVER_TO_SOURCE.get(table)
+    if source_key is None:
+        return None  # derived objects (e.g. FeatureRequest) have no single source record
+    read = LIVE_READS[source_key]
+    payload = _external(caller, principal, read["server"], read["get"], {read["arg"]: source_id})
+    if payload["record"] is None:
+        return {"deleted_at_source": True, "acl": loads(gold_row["acl"])}
+    return _typed(source_key, source_id, payload)
+
+
+def _live_present(caller: Caller, rec: dict) -> dict | None:
+    """Live ACL check, then the same masking as any other read (and PII redaction of free text, as in gold)."""
+    if not can_see(caller, rec.get("acl", [])):
+        return None
+    rec = {k: v for k, v in rec.items() if k not in ("acl", "pii")}
+    if rec.get("note_text"):
+        rec["note_text"] = silver.redact_pii(rec["note_text"])
+    return _mask(caller, rec)
 
 
 def live_get(caller: Caller, object_id: str) -> dict:
@@ -214,11 +242,31 @@ def live_get(caller: Caller, object_id: str) -> dict:
     The live record is checked against its *live* ACL and masked like any other read."""
     with session() as conn:
         _guard(conn, caller, "live_get", {"object_id": object_id})
-        rec = _live_record(conn, object_id)
-    if rec is None or not can_see(caller, rec.get("acl", [])):
+        gold_row = _gold(conn, object_id)
+    # outside the session: the registry call writes its own audit row
+    rec = _live_record(caller, READ_PRINCIPAL, gold_row)
+    rec = _live_present(caller, rec) if rec else None
+    if rec is None:
         return {"object_id": object_id, "live": True, "record": None, "reason": "not found or not visible"}
-    rec = {k: v for k, v in rec.items() if k not in ("acl", "pii")}
-    return {"object_id": object_id, "live": True, "record": _mask(caller, rec)}
+    return {"object_id": object_id, "live": True, "record": rec}
+
+
+def live_search(caller: Caller, source: str, query: str, limit: int = 5) -> dict:
+    """Live free-text search in a source system (`source` = a registry server such as "jira").
+    Same path as live_get: registry call, live ACL, masking. Sources without a search tool, or
+    unknown ones, are denied by the registry allow-list (and audited), not special-cased here."""
+    with session() as conn:
+        _guard(conn, caller, "live_search", {"source": source, "query": query})
+    source_key, read = next(((k, r) for k, r in LIVE_READS.items() if r["server"] == source and "search" in r), (None, None))
+    search_cfg = read["search"] if read else {"tool": "search", "id_prefix": ""}
+    payload = _external(caller, READ_PRINCIPAL, source, search_cfg["tool"], {"query": query, "limit": limit})
+    hits = []
+    for hit in payload["hits"]:
+        rec = _typed(source_key, hit["record"][read["arg"]], hit)
+        rec = _live_present(caller, rec)
+        if rec:
+            hits.append({"object_id": f"{search_cfg['id_prefix']}:{rec['source_id']}", "record": rec})
+    return {"source": source, "query": query, "live": True, "hits": hits}
 
 
 # ── Actions (D-032, D-033) ───────────────────────────────────────────────────
@@ -228,8 +276,8 @@ def _fmt(template: str, params: dict) -> str:
     return template.format(**{k: v for k, v in params.items() if v is not None})
 
 
-def _snapshot(conn, spec: dict, params: dict) -> dict:
-    rec = _live_record(conn, _fmt(spec["verify"]["object_id"], params)) or {}
+def _snapshot(conn, caller: Caller, spec: dict, params: dict) -> dict:
+    rec = _live_record(caller, "action-gateway", _gold(conn, _fmt(spec["verify"]["object_id"], params))) or {}
     return {f: rec.get(f) for f in spec["verify"]["fields"]}
 
 
@@ -254,7 +302,7 @@ def propose_action(caller: Caller, action_type: str, params: dict, rationale: st
                     if not row or row["status"] != "confirmed":
                         status, rule = "denied", f"link_not_confirmed: {link['rel']} link missing or pending review"
                 if status != "denied" and spec.get("verify"):
-                    precondition = _snapshot(conn, spec, params)
+                    precondition = _snapshot(conn, caller, spec, params)
             except KeyError as exc:
                 status, rule = "denied", f"invalid_params: missing {exc}"
         action_id = "act-" + key[:8]
@@ -317,7 +365,7 @@ def execute_action(caller: Caller, action_id: str) -> dict:
             return _action_dict(conn.execute("SELECT * FROM action WHERE action_id=?", (action_id,)).fetchone())
         spec, params, pre = ACTION_TYPES[a["type"]], loads(a["params"]), loads(a["precondition"])
         if spec.get("verify"):
-            live = _snapshot(conn, spec, params)
+            live = _snapshot(conn, caller, spec, params)
             if live != pre:
                 note = f"verify-then-act: source changed since proposal (was {pre}, now {live})"
                 audit.log(conn, caller, "action_aborted", a["type"], "abort", "verify_then_act", {"action_id": action_id})

@@ -25,7 +25,7 @@ Reviewers weigh most heavily: depth of reasoning, honesty about risks, critical 
 - [x] Design review session; decisions in `docs/decisions.md`
 - [x] `docs/design.md` v1.0, with custom SVG figures (`docs/figures/`) and a styled PDF
 - [x] POC built and verified with the real LLM on all 5 scenarios (Nous endpoint, `openai/gpt-6-luna`) and in `fake` mode
-- [x] Automated code review (Sonnet subagent): 12 findings fixed, each with a regression test → now **44 tests** with the gateway work below (`uv run pytest -q`)
+- [x] Automated code review (Sonnet subagent): 12 findings fixed, each with a regression test → now **65 tests** (44 + 21 investigator) with the gateway work below (`uv run pytest -q`)
 - [x] D-093 generic tools + declarative action types; generic `live_get(object_id)` replaced `live_get_epic`
 - [x] D-094 separation of duties: the PM proposes, **Head of Product** (`head_product`) approves
 - [x] D-095 two catalogs + three gateways (KB gateway ours; MCP gateway + model gateway bought, possibly one product: Unity Gateway or LiteLLM); design §5.6, §7.2, §12
@@ -34,19 +34,19 @@ Reviewers weigh most heavily: depth of reasoning, honesty about risks, critical 
 - [x] Per-agent tool visibility: `policy.visible_tools(agent)`, one filtered FastMCP server per agent (`build_server(agent)`); call-time checks kept as defense in depth; read-only `briefing-agent` added as a second agent
 - [x] Gateways visible in the POC (stand-ins for bought products, no Docker, no LiteLLM): `ConnectionRegistry` (`kb/gateway/connections.yaml`, allow-list, credential ref by env var NAME, only `action-gateway` may use it, audited); model gateway (`kb/model_gateway.py`, `llm.invoke(role, ...)` is the only LLM entry point, `llm_calls` table, per-run call cap `LLM_MAX_CALLS_PER_RUN`, default 60); UI page `/gateways`
 - [x] Full manual run on the UI with the real LLM on fresh data: all 5 scenarios pass (2026-11-27)
-- [x] Committed locally (`fa08ea6` + this handoff update). **Not pushed yet:** waiting for the user's go-ahead.
-- [ ] Push to `origin/main` after the user has reviewed the diff.
+- [x] Gateway work committed and pushed (`4f9bf85`)
+- [x] D-096 investigator agent (ReAct loop, `/ask`, trajectory in `agent_step`), live reads through the MCP gateway registry, HR seed docs, persona `hr_bp`. Verified with the real LLM twice: by the subagent on a temp data dir, and by hand on the UI at :8000 on fresh data (PM epic question with a proposed action, leave question as sales_rep, salary bands denied to eng_ic and answered for hr_bp; roadmap scenario still passes). Design updated to match (§5.1 live_search, §5.6 principals for live reads, §10 scenario 4 = investigator, appendix; figure labels), PDF rebuilt, 18 pages checked. **Not committed yet** (together with the investigator code).
 
 ## Next tasks (agreed with the user, 2026-11-27)
 Tasks 1–3 of the previous list (figure with gateways, per-agent tool visibility, visible gateways in the POC) are done: see Status.
 
 Small open items from that work:
-- `LLM_MAX_CALLS_PER_RUN` is documented in the README only; add it to `.env.example`.
-- Unexplained, not reproduced: in the manual run, two approvals sent with curl right after the "Jira changed" mutation were not recorded; the same calls repeated later worked. Hypothesis (unverified): SQLite lock right after the mutation. Check that `decide` surfaces errors instead of failing silently.
+- Resolved: the "approvals not recorded" anomaly from the manual run was a bug in the throwaway curl script (zsh does not word-split an unquoted variable, so the request went to `/actions//decide` and got a 404), not an app bug. Reproduced and confirmed with logs.
+- Dev-server caveat: after deleting `data/` and starting the server, load `/` first (it triggers the first ingestion); loading `/gateways` or `/ask` first creates an empty DB and a later `/reset` then fails with "disk I/O error". Stop the server before deleting `data/`.
 - The "denied connection attempts" panel was empty in the manual run; the allow-list denial is covered by tests only.
 - The real-provider branch of token accounting (`include_raw=True` usage metadata) ran in the manual run; rate limits and real http/stdio transports are design-only.
 
-4. **Find a truly agentic use case (ReAct loop).** The current roadmap agent is a deterministic workflow graph with a few LLM decision points. Find a second use case where the LLM chooses tools in a loop (ReAct / tool-calling agent over the generic KB tools), still bounded by scope, approvals and the action gateway. Propose 2–3 candidates to the user with a recommendation before building (e.g. an investigation agent that answers "why did deal X stall / which customers are blocked by epic Y" by navigating objects, links, search and live reads, then optionally proposes an action). It should reuse the existing gateway, policy and HITL, and be evaluated with the trajectory evals in `docs/evals.md`.
+4. ~~**Find a truly agentic use case (ReAct loop).**~~ Done: see D-096 (original brief kept below). The current roadmap agent is a deterministic workflow graph with a few LLM decision points. Find a second use case where the LLM chooses tools in a loop (ReAct / tool-calling agent over the generic KB tools), still bounded by scope, approvals and the action gateway. Propose 2–3 candidates to the user with a recommendation before building (e.g. an investigation agent that answers "why did deal X stall / which customers are blocked by epic Y" by navigating objects, links, search and live reads, then optionally proposes an action). It should reuse the existing gateway, policy and HITL, and be evaluated with the trajectory evals in `docs/evals.md`.
 5. **Evals (after 1–4, or when the user asks):** implement the top-3 POC evals from `docs/evals.md` §A4 (fact quality + calibration of the 0.8 threshold; data-driven leak matrix + planted prompt injection; agent scenario evals).
 
 ## POC brief

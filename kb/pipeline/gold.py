@@ -160,7 +160,8 @@ def _build_doc(conn, run_id, source_id, changed: set):
         drop_links(conn, run_id, src=doc_id)
         changed.add(doc_id)
         return
-    props = {"title": row["title"], "space": row["space"], "status": row["status"], "target_quarter": row["target_quarter"]}
+    props = {"title": row["title"], "space": row["space"], "status": row["status"], "target_quarter": row["target_quarter"],
+             "sections": loads(row["sections"])}  # the body: get_object on a Doc returns its text (ACL-filtered)
     if upsert_object(conn, run_id, doc_id, "Doc", props, loads(row["acl"]), lineage):
         changed.add(doc_id)
     for s in loads(row["sections"]):  # serving view: BM25 search index, section-level, with ACL

@@ -67,14 +67,17 @@ Open http://localhost:8000. On first load, the app resets the mock sources and r
 | 3 | Switch **Acting as** in the header | Same metric, three different views: PM sees everything, Sales rep sees UK rows only, Engineer sees amounts masked |
 | 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows SCD2 history and purged rows |
 | 5 | Run as PM, then **change PROD-311 directly in Jira**, then approve | Verify-then-act finds the source changed since the proposal and **aborts** the action |
+| 6 | Open **Ask the investigator** (`/ask`) and click an example: *customers blocked by PROD-311, is it current in Jira?* · *why is deal 006A2 stalled?* · *days of parental leave?* · *salary bands for engineers* (as Engineer, then as HR) | A ReAct agent: the LLM **chooses its tools** step by step (KB reads, then live reads of Jira/CRM), you see the trajectory, then a cited answer that says when the KB copy is stale. Engineers cannot see the salary table, HR can. It may propose a priority change, which goes through the same approval card |
 
 The **audit log** panel shows every tool call, policy decision, approval and action.
 
 **Gateways** (`/gateways`, link in the header). Three gateways, two of them local stand-ins for bought products (D-095):
 
 - **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools each agent can see.
-- **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the action gateway calls through it; a tool outside the allow-list is denied and audited. Rate limits are design-only.
+- **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the KB gateway calls through it (writes after approval, and the live reads behind `live_get` / `live_search`); agents have no grant, and a tool outside the allow-list is denied and audited as `mcp_gateway`. Rate limits are design-only.
 - **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap (`LLM_MAX_CALLS_PER_RUN`, default 60).
+
+**Investigator agent** (`agent/investigator.py`, scenario 6). The roadmap agent is a fixed workflow; this one is a ReAct loop. At each step the LLM returns either a tool call or a final answer (structured output through `llm.invoke`, so every step is logged and capped by the model gateway). Bounds: `INVESTIGATOR_MAX_STEPS` (default 8), a repeated-call guard, the per-run LLM cap. It only sees its own tools; anything else is a denied step. The trajectory is stored (`agent_step` table) and shown in the UI. With `LLM_PROVIDER=fake` a keyword-routed script stands in for the model's choices (no key needed; it is a stand-in, not an agent).
 
 ## CLI
 
@@ -106,6 +109,7 @@ The tests act as release gates:
 - **Pipeline correctness:** SCD2 history, lineage, idempotency, contract quarantine.
 - **Actions:** deny, approver rights, separation of duties, execute scope, at-most-once claim, idempotency, verify-then-act, denials audited.
 - **Agent:** pause, resume and memory.
+- **Investigator:** tool scope, trajectories, restricted HR knowledge, live reads through the MCP gateway, step and call caps, prompt injection, no self-approval.
 
 ## Repo layout
 
@@ -116,7 +120,7 @@ kb/connectors/         connector SDK (list_ids/get/acl/changes) + 3 connectors +
 kb/pipeline/           bronze.py · silver.py · gold.py · views.py · run.py
 kb/llm.py              provider-agnostic LLM calls; AI facts cached by prompt version + input hash
 kb/gateway/            policy.py · service.py (read tools + actions) · mcp_server.py · jira_mock_mcp.py · audit.py
-agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (start/resume)
+agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (start/resume) · investigator.py (ReAct loop)
 app/                   FastAPI + htmx single page
 tests/                 pipeline, policy-leak, actions, agent scenarios
 docs/                  design.md · decisions.md · ai-sdlc.md

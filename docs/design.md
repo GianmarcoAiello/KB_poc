@@ -205,7 +205,7 @@ The gateway exposes MCP, plus a REST equivalent. Tool families:
 | Objects | `get_object`, `neighbors`, `find_objects` | Gold / object view |
 | Metrics | `metric(name, by, filters)` | Governed metric definitions |
 | Search | `search(query, types)` | Text index; hybrid in production, BM25 in the POC |
-| Live read | `live_get(object_id)` | Gold lineage → connector `get` → silver normalizer, rate-limited |
+| Live read | `live_get(object_id)`, `live_search(source, query)` | Gold lineage → the source's read tool through the MCP gateway (§5.6) → silver normalizer; live ACL and masking applied, rate-limited |
 | Actions | `propose(action_type, params)` | Action gateway |
 
 The set is **small and fixed** (D-093). Tools are generic over the ontology, never one per object type or per question. An action type is a config entry: target MCP tool, argument mapping, approver group, fields to verify. So adding a source or an action does not add gateway code. Custom code grows only with sources (connector and normalizer) and with governed metrics.
@@ -252,20 +252,20 @@ From this trace we can replay *what the agent knew when it acted*.
 
 ### 5.6 External connections and models (D-095)
 
-Actions write through external MCP servers (Jira, mail, calendar, CRM). Agents and the pipeline call LLMs. Both are managed centrally, with **two catalogs** kept apart:
+Actions write through external MCP servers (Jira, mail, calendar, CRM), and live reads go through the same servers. Agents and the pipeline call LLMs. Both are managed centrally, with **two catalogs** kept apart:
 
 | | Catalog of external tools | Registry of action types |
 |---|---|---|
 | Answers | What exists | What agents may do, and under which rules |
 | Entry | Connection, credentials, owner, tools exposed (allow-list), rate limits | Required groups, approval level, approvers, fields to verify, mapping to a tool |
-| Seen by | The action gateway only | Agents, within their scope |
+| Seen by | The KB gateway only (action gateway for writes, live-read path for reads) | Agents, within their scope |
 | Owner | Platform + Security | Domain owners |
 
 A vendor tool never becomes an action automatically: someone decides its risk level, its approvers and what to verify first. This keeps hundreds of vendor tools out of the LLM's hands.
 
 The roles map to three gateways:
 - **KB gateway (ours).** The agents' only entry point: data, policy, action semantics (§5.1–5.3).
-- **MCP gateway (bought).** Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the action gateway's service principal may execute tools here; agents get no grant, so they cannot bypass policy, approvals or verify-then-act.
+- **MCP gateway (bought).** Registry of external MCP servers. It holds the credentials, so apps never do. It exposes an allow-list of tools and applies rate limits. Only the KB gateway's service principals may call tools here: one for writes (the action gateway), one for live reads. Agents get no grant, so they cannot bypass policy, approvals or verify-then-act. A live read is checked against the live record's ACL and masked like any other read, and every call is audited.
 - **Model gateway (bought).** A single OpenAI-compatible endpoint for every LLM call. It provides routing and fallbacks, per-team or per-agent keys and budgets, and a log of every call that also feeds evaluation (§9). Provider keys live only here. Calls carry a role (extraction or agent), so cheap and strong models get separate budgets and routing.
 
 **One product can play both bought roles.** The MCP gateway and the model gateway are separate roles, but the technology choice can collapse them into one component. **Unity Gateway** does this on Databricks: MCP services and model services are Unity Catalog securables, with grants, rate limits, budgets and inference tables. **LiteLLM** does it outside Databricks: a model proxy plus an MCP gateway, with virtual keys and budgets. One product means one place for credentials, grants, quotas and logs. The split stays logical, so the product can change without touching agents or the KB gateway.
@@ -391,7 +391,12 @@ The roles map to three gateways:
    - A feature is deprecated, or a policy version changes.
    - Dependent Sales enablement and Support documents are flagged and down-ranked, and their owners get a task.
    - Exercises: lineage-driven self-maintenance across departments.
-4. **HR policy chatbot.** The same platform handles Q&A over a single domain, using search and objects under strict permissions.
+4. **Cross-department Q&A: the investigator** (built in the POC as a ReAct agent). HR questions are one case of it.
+   - Open questions such as "why is deal X stalled?", "which customers does epic Y block, and is Jira current?" or "how many days of parental leave do we offer?".
+   - The LLM chooses its own tools in a loop: KB search and objects first, then a live read of the source system through the gateways, then a cited answer that says where the KB copy is stale.
+   - It stays inside the guardrails: user ∩ agent scope, record-level ACL and masking, a step cap and a call cap. It can only *propose* an action, which needs approval like any other.
+   - The same salary-band question gets a refusal for an engineer and an answer for an HR partner.
+   - Exercises: agent access, live reads through the MCP gateway, permission-aware retrieval, trajectory evaluation (§9).
 
 ---
 
@@ -424,13 +429,13 @@ The roles map to three gateways:
 | Hardcoded personas (`kb/config.py`) | IdP + SCIM groups |
 | `policy.py` | Policy engine (PDP) + catalog ABAC |
 | FastMCP `kb-gateway`, in-memory transport; runtime passes identity | Gateway: MCP over HTTP with OAuth tokens, quotas, HA, tool hiding per agent |
-| `jira_mock_mcp.py` | Vendor MCP connectors, on behalf of the user |
-| Hardcoded MCP server registry (`kb/gateway/mcp_client.py`) | MCP gateway: registered connections, secrets, tool allow-list (Unity Gateway or LiteLLM) |
+| Mock Jira, CRM and wiki MCP servers (`kb/gateway/*_mock_mcp.py`) | Vendor MCP connectors, on behalf of the user |
+| `ConnectionRegistry` (`kb/gateway/connections.yaml`): allow-list, credential ref by name | MCP gateway: registered connections, secrets, tool allow-list, rate limits (Unity Gateway or LiteLLM) |
 | `kb/llm.py`, OpenAI-compatible `LLM_BASE_URL` | Model gateway: same client, `LLM_BASE_URL` points at the gateway |
 | LangGraph + SQLite checkpointer (`agent/`) | LangGraph + Postgres; Temporal for long-running work |
 | `audit` table | Append-only audit store + tracing (e.g. MLflow) |
 | `pytest` gates | CI gates + online monitoring |
 
-**Simplifications that do not change the architecture:** personas instead of tokens, one change-detection method, in-process MCP, a hardcoded MCP server registry, a single SQLite file.
+**Simplifications that do not change the architecture:** personas instead of tokens, one change-detection method, in-process MCP, a YAML connection registry instead of a gateway product, a single SQLite file.
 
 **Simplifications that do:** none intended. Every production component has a POC counterpart with the same interface.

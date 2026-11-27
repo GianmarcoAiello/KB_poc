@@ -12,12 +12,13 @@
 <header>
   <h1>Agent-ready knowledge platform</h1><span class="tag">POC · gateways</span>
   <a href="/" style="color:#fff">Back to the demo</a>
+  <a href="/ask" style="color:#fff">Ask the investigator</a>
 </header>
 <main>
   <div>
     <section>
       <h2>MCP gateway (stand-in): connection registry</h2>
-      <div class="muted">Bought in production (D-095). Here: <code>kb/gateway/connections.yaml</code>. Only the action gateway may use it. Credentials are env var names, never values. Rate limits are design-only.</div>
+      <div class="muted">Bought in production (D-095). Here: <code>kb/gateway/connections.yaml</code>. Only the KB gateway may use it (principals <code>action-gateway</code> and <code>kb-gateway-read</code>); agents have no grant. Credentials are env var names, never values. Rate limits are design-only.</div>
       <table>
         <tr><th>Server</th><th>Transport</th><th>Credential ref</th><th>Owner</th><th>Allowed tools</th></tr>
         {% for c in connections %}

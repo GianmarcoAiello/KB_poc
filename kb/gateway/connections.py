@@ -4,7 +4,7 @@ In production this role is a bought product (Unity Gateway MCP services, LiteLLM
 holding connections, secrets, tool allow-lists and rate limits. Here it is a YAML file plus ~60 lines:
 
 * each entry: transport/target, a credential *reference* (env var NAME, never a value), an allow-list;
-* only the action gateway may call through it (`PRINCIPAL`); agents have no path to it;
+* only the KB gateway's service principals may call through it (`PRINCIPALS`); agents have no path to it;
 * a tool outside the allow-list is denied and written to the audit log;
 * rate limits are design-only: not enforced here.
 """
@@ -23,7 +23,9 @@ from kb.gateway import audit
 from kb.gateway.policy import Caller
 
 CONNECTIONS_PATH = Path(os.getenv("KB_CONNECTIONS_FILE", Path(__file__).with_name("connections.yaml")))
-PRINCIPAL = "action-gateway"   # the only service principal with a grant on the registry
+# The only service principals with a grant on the registry: both are parts of the KB gateway.
+# Agents never hold one, so they cannot reach a vendor server except through a gateway tool.
+PRINCIPALS = ("action-gateway", "kb-gateway-read")   # writes + verify-then-act reads / agents' live reads
 
 
 class ConnectionDenied(RuntimeError):
@@ -63,7 +65,7 @@ class ConnectionRegistry:
     def authorize(self, caller: Caller, principal: str, server: str, tool: str) -> Connection:
         """Gate every external call. Denials are audited (event `mcp_gateway`)."""
         conn_ = self.connections.get(server)
-        rule = (f"mcp_gateway: principal {principal} has no grant" if principal != PRINCIPAL
+        rule = (f"mcp_gateway: principal {principal} has no grant" if principal not in PRINCIPALS
                 else f"mcp_gateway: unknown server {server}" if conn_ is None
                 else f"mcp_gateway: tool {tool} not in allow-list of {server}" if tool not in conn_.allowed_tools
                 else None)

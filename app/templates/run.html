@@ -13,24 +13,7 @@
 
 {% if actions %}
 <h3>Actions</h3>
-{% for a in actions %}
-  <div class="scen">
-    <span class="pill {{ a.status }}">{{ a.status }}</span> <code>{{ a.action_id }}</code> <b>{{ a.type }}</b>
-    <pre>{{ a.params | tojson(indent=1) }}</pre>
-    <div class="muted">Rationale: {{ a.rationale }}</div>
-    {% if a.decision_note %}<div class="muted">Decision: {{ a.decision_note }}</div>{% endif %}
-    {% if a.result %}<div class="muted">Result: {{ a.result }}</div>{% endif %}
-    {% if a.status == 'pending_approval' %}
-      <form class="row" hx-post="/actions/{{ a.action_id }}/decide" hx-target="#run">
-        <input type="hidden" name="run_id" value="{{ run.run_id }}">
-        <select name="approver">{% for pid, p in personas.items() %}<option value="{{ pid }}" {% if 'roadmap-approvers' in p.groups %}selected{% endif %}>decide as {{ p.name }}</option>{% endfor %}</select>
-        <input type="text" name="note" placeholder="note (e.g. reason)">
-        <button name="decision" value="approve">Approve</button>
-        <button name="decision" value="reject" class="danger">Reject</button>
-      </form>
-    {% endif %}
-  </div>
-{% endfor %}
+{% for a in actions %}{% with target="#run", run_id=run.run_id %}{% include "_action.html" %}{% endwith %}{% endfor %}
 {% endif %}
 
 {% if v.memo %}<h3>Memo</h3><pre>{{ v.memo }}</pre>{% endif %}
