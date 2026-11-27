@@ -1,0 +1,45 @@
+{
+ "_note": "Test-only epic catalogue passed to match_epic. First three equal the demo seed; the rest are near-miss distractors. Never loaded into the demo data.",
+ "epics": [
+  {
+   "key": "PROD-311",
+   "summary": "SAML/OIDC federation",
+   "description": "Support enterprise identity providers via SAML 2.0 and OIDC."
+  },
+  {
+   "key": "PROD-298",
+   "summary": "Dark mode",
+   "description": "Theme support across web app."
+  },
+  {
+   "key": "PROD-305",
+   "summary": "CSV catalogue importer",
+   "description": "Bulk import of store catalogues from CSV files."
+  },
+  {
+   "key": "PROD-320",
+   "summary": "Role-based access control for the admin console",
+   "description": "Roles and permissions for who can configure stores and users in the admin console."
+  },
+  {
+   "key": "PROD-321",
+   "summary": "Activity feed for store managers",
+   "description": "In-app feed of recent changes to stores and catalogues, visible on screen. No export."
+  },
+  {
+   "key": "PROD-322",
+   "summary": "One-off Excel export of the catalogue",
+   "description": "Download the current catalogue as an Excel file on demand."
+  },
+  {
+   "key": "PROD-323",
+   "summary": "White-label branding",
+   "description": "Customer logo, colours and domain on the web app."
+  },
+  {
+   "key": "PROD-324",
+   "summary": "SCIM user provisioning",
+   "description": "Automatic creation and removal of users from the customer's directory via SCIM 2.0."
+  }
+ ]
+}

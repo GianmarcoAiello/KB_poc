@@ -2,12 +2,11 @@
 *.pdf
 first_idea.txt
 .env
-# working files kept locally, outside the repo: the deliverables are docs/design.pdf and docs/ai-sdlc.md
+# working files kept locally, outside the repo: the deliverable is docs/design.pdf; the AI-SDLC write-up lives in the README
 handoff.md
 .claude/
 docs/*
 !docs/design.pdf
-!docs/ai-sdlc.md
 # runtime
 .venv/
 __pycache__/
@@ -16,3 +15,6 @@ data/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+# eval run output (baselines are committed)
+evals/results/*
+!evals/results/baselines/
