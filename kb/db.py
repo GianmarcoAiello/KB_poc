@@ -1,7 +1,7 @@
 """SQLite schema for every layer of the knowledge base.
 
 One file keeps the POC easy to inspect (`sqlite3 data/kb.sqlite`). In production
-each block maps to a different store (see docs/design.md §12).
+each block maps to a different store (see design document §12).
 """
 
 from __future__ import annotations

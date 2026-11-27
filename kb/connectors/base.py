@@ -11,7 +11,7 @@ reached (managed, open-source or custom in production):
 The POC uses ONE change-detection strategy for all sources: snapshot + content
 hash diff. It is the most general one (works even for sources with no events
 and no "updated_since" cursor) and it detects deletes. Webhooks/CDC/polling are
-described in docs/design.md §3 and plug into the same `changes()` signature.
+described in design document §3 and plug into the same `changes()` signature.
 """
 
 from __future__ import annotations

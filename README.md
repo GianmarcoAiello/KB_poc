@@ -2,7 +2,7 @@
 
 ShopFully & Flipp · AI Engineer take-home.
 
-- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (styled, A4), generated from [docs/design.md](docs/design.md) with `uv run python docs/build_doc.py`. The decision log behind it is in [docs/decisions.md](docs/decisions.md).
+- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (19 pages, A4). Decision IDs (`D-xxx`) in it refer to the author's decision log, which is not part of this repo.
 - **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
 - **How AI was used to build it:** [docs/ai-sdlc.md](docs/ai-sdlc.md).
 
@@ -32,14 +32,16 @@ mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology
 
 ## Setup (3 commands)
 
-Requires [uv](https://docs.astral.sh/uv/) and Python ≥ 3.12.
+Requires [uv](https://docs.astral.sh/uv/) and Python ≥ 3.12. No Docker, no database server.
+
+**No API key?** Use `LLM_PROVIDER=fake`: the whole POC and all tests run deterministically offline. It checks the plumbing (pipeline, policy, approvals, agent loop), not LLM quality: in fake mode the extraction and the investigator's tool choices are keyword rules.
 
 ```bash
 uv sync
 ```
 
 ```bash
-cp .env.example .env   # fill in LLM_API_KEY (or set LLM_PROVIDER=fake for offline mode)
+cp .env.example .env   # then edit .env: either fill in LLM_API_KEY, or uncomment LLM_PROVIDER=fake for offline mode (no key needed)
 ```
 
 ```bash
@@ -118,12 +120,14 @@ sources/seed/          mock source systems (CRM JSON, Jira SQL, wiki markdown)
 sources/mutate.py      "the outside world": reset and change the sources
 kb/connectors/         connector SDK (list_ids/get/acl/changes) + 3 connectors + source contracts (YAML)
 kb/pipeline/           bronze.py · silver.py · gold.py · views.py · run.py
-kb/llm.py              provider-agnostic LLM calls; AI facts cached by prompt version + input hash
-kb/gateway/            policy.py · service.py (read tools + actions) · mcp_server.py · jira_mock_mcp.py · audit.py
+kb/llm.py              single LLM entry point `llm.invoke(role, ...)`; AI facts cached by prompt version + input hash
+kb/model_gateway.py    model gateway stand-in: role→model, `llm_calls` log, per-run call cap
+kb/gateway/            policy.py (incl. per-agent tool visibility) · service.py (reads, live reads, actions) · mcp_server.py · audit.py
+                       connections.py + connections.yaml (MCP gateway stand-in) · jira/crm/wiki _mock_mcp.py (mock vendor servers)
 agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (start/resume) · investigator.py (ReAct loop)
-app/                   FastAPI + htmx single page
-tests/                 pipeline, policy-leak, actions, agent scenarios
-docs/                  design.md · decisions.md · ai-sdlc.md
+app/                   FastAPI + htmx: main page, /ask (investigator), /gateways
+tests/                 pipeline, policy-leak, actions, agent, gateways, investigator (65 tests)
+docs/                  design.pdf (deliverable 1) · ai-sdlc.md (AI-SDLC write-up)
 ```
 
 Inspect any layer directly: `sqlite3 data/kb.sqlite` (tables `bronze`, `silver_*`, `gold_object`, `gold_link`, `view_*`, `action`, `audit`).

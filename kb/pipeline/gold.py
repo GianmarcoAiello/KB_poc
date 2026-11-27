@@ -5,7 +5,7 @@ Link types:    Deal -for-> Customer · Deal -signals-> FeatureRequest
                Epic -implements-> FeatureRequest · Doc -describes-> FeatureRequest
                Epic -mentions-> Customer
 
-Transforms, in order (docs/design.md §4.2):
+Transforms, in order (design document §4.2):
   G1 customer resolution (deterministic name normalization + label matching)
   G2 demand-signal extraction from deal notes        (AI fact, cached)
   G3 clustering of signals into feature requests      (AI fact, cached)
