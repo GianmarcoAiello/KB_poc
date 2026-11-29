@@ -5,7 +5,6 @@ assert model quality."""
 
 import json
 
-import pytest
 
 from evals import agent_evals as A
 from evals import run_evals as R

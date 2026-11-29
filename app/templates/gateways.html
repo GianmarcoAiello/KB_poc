@@ -88,7 +88,7 @@
 
   <section class="block" id="model" aria-labelledby="model-h">
     <h3 id="model-h">Model gateway: every call to a language model <span class="badge">stand-in</span></h3>
-    <p class="sub">A thin layer in <code>kb/model_gateway.py</code>, in front of <code>kb/llm.py</code>. It maps each role to a model, logs each call, and enforces one control: at most <b>{{ llm.cap }}</b> calls per run. The cap counts calls that carry a run id (agent runs and ingestion runs).
+    <p class="sub">A thin layer in <code>kb/model_gateway.py</code>, in front of <code>kb/llm.py</code>. It maps each role to a model, logs each call, and enforces one control: at most <b>{{ llm.cap }}</b> calls per run. The cap applies to agent runs; ingestion runs are not capped.
       {% if provider == 'fake' %}Provider is <code>fake</code>: no real model is called and all token counts are estimates.{% else %}Provider: <code>{{ provider }}</code>.{% endif %}
       Routing, per-team keys and budgets belong to the bought product and are <span class="badge">design-only</span> here.</p>
     {% set total_err = llm.by_role|sum(attribute='errors') %}{% set total_blk = llm.by_role|sum(attribute='blocked') %}

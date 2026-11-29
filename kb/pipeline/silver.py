@@ -53,12 +53,26 @@ def normalize_name(name: str) -> str:
     return re.sub(r"\s+", " ", re.sub(LEGAL_SUFFIXES, "", name.lower())).strip(" .")
 
 
+# ── Source ACL -> company groups, one function per table ────────────────────
+# Kept apart from the normalizers so a quarantined update can still have its ACL read (see `apply`).
+def _acl_crm(p: dict, acl: dict) -> list[str]:
+    return _groups([acl["owner_role"], *acl.get("shared_with", [])])
+
+
+def _acl_issue(p: dict, acl: dict) -> list[str]:
+    return _groups(acl["project_groups"])
+
+
+def _acl_doc(p: dict, acl: dict) -> list[str]:
+    return sorted(set(_groups(acl["space_permissions"]) + SPACE_EXTRA_GROUPS.get(acl.get("space"), [])))
+
+
 # ── Per-object normalizers: raw payload + raw ACL -> typed silver columns ────
 def _account(p: dict, acl: dict) -> dict:
     return {
         "name": p["Name"], "name_normalized": normalize_name(p["Name"]),
         "country": p.get("BillingCountry"), "segment": p.get("Segment__c"),
-        "acl": dumps(_groups([acl["owner_role"], *acl.get("shared_with", [])])),
+        "acl": dumps(_acl_crm(p, acl)),
     }
 
 
@@ -77,7 +91,7 @@ def _opportunity(p: dict, acl: dict) -> dict:
         "currency_original": p["CurrencyIsoCode"], "stage": stage, "stage_prob": STAGE_PROBABILITY.get(stage, 0.0),
         "is_open": int(not stage.startswith("CLOSED")), "is_lost": int(stage == "CLOSED_LOST"),
         "note_text": note, "pii": dumps(pii),
-        "acl": dumps(_groups([acl["owner_role"], *acl.get("shared_with", [])])),
+        "acl": dumps(_acl_crm(p, acl)),
     }
 
 
@@ -86,7 +100,7 @@ def _issue(p: dict, acl: dict) -> dict:
         "issue_type": p["issue_type"], "summary": p["summary"], "description": p["description"],
         "status": p["status"].upper().replace(" ", "_"), "priority": int(p["priority"].lstrip("P")),
         "labels": dumps([lbl for lbl in (p.get("labels") or "").split(",") if lbl]),
-        "source_updated": p["updated"], "acl": dumps(_groups(acl["project_groups"])),
+        "source_updated": p["updated"], "acl": dumps(_acl_issue(p, acl)),
     }
 
 
@@ -98,10 +112,9 @@ def _doc(p: dict, acl: dict) -> dict:
             sections.append(current)
         elif current is not None:
             current["text"] = (current["text"] + " " + line.strip()).strip()
-    groups = _groups(acl["space_permissions"]) + SPACE_EXTRA_GROUPS.get(acl.get("space"), [])
     return {
         "title": p["title"], "space": p.get("space"), "status": (p.get("status") or "").upper(),
-        "target_quarter": p.get("target_quarter"), "sections": dumps(sections), "acl": dumps(sorted(set(groups))),
+        "target_quarter": p.get("target_quarter"), "sections": dumps(sections), "acl": dumps(_acl_doc(p, acl)),
     }
 
 
@@ -111,6 +124,9 @@ TABLES = {
     ("jira", "Issue"): ("silver_jira_issue", _issue),
     ("wiki", "Page"): ("silver_doc", _doc),
 }
+ACL_OF = {"silver_crm_account": _acl_crm, "silver_crm_opportunity": _acl_crm,
+          "silver_jira_issue": _acl_issue, "silver_doc": _acl_doc}
+SYSTEM_COLUMNS = ("source_id", "version", "valid_from", "valid_to", "is_deleted", "bronze_seq")
 
 
 def current(conn, table: str, source_id: str):
@@ -126,7 +142,7 @@ def _scd2_write(conn, table: str, source_id: str, cols: dict | None, bronze_seq:
         conn.execute(f"UPDATE {table} SET valid_to=? WHERE source_id=? AND version=?", (ts, source_id, prev["version"]))
     if cols is None:  # tombstone: last known structured values, free text dropped, flagged deleted
         cols = {k: (None if k in FREE_TEXT_COLUMNS else prev[k]) for k in prev.keys()
-                if k not in ("source_id", "version", "valid_from", "valid_to", "is_deleted", "bronze_seq")} if prev else {}
+                if k not in SYSTEM_COLUMNS} if prev else {}
         deleted = 1
     else:
         deleted = 0
@@ -134,6 +150,29 @@ def _scd2_write(conn, table: str, source_id: str, cols: dict | None, bronze_seq:
            "is_deleted": deleted, **cols, "bronze_seq": bronze_seq}
     conn.execute(f"INSERT INTO {table} ({','.join(row)}) VALUES ({','.join('?' * len(row))})", list(row.values()))
     return version
+
+
+def _narrow_acl_of_quarantined(conn, run_id: str, table: str, b) -> bool:
+    """Fail closed. A quarantined update leaves the last good version in force, but if the update would have
+    REMOVED a group from the ACL, that group must lose access now, not keep seeing the record until the
+    source is fixed. Only an intersection is ever written: the ACL is never widened here."""
+    prev = current(conn, table, b["source_id"])
+    if b["op"] == "delete" or prev is None or prev["is_deleted"]:
+        return False
+    try:
+        new_acl = ACL_OF[table](loads(b["payload"]), loads(b["acl_raw"]))
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False                       # the ACL itself is unreadable: nothing safe to infer, keep the last version
+    old_acl = sorted(loads(prev["acl"]))
+    narrowed = sorted(set(old_acl) & set(new_acl))
+    if narrowed == old_acl:
+        return False
+    cols = {k: prev[k] for k in prev.keys() if k not in SYSTEM_COLUMNS}
+    cols["acl"] = dumps(narrowed)
+    version = _scd2_write(conn, table, b["source_id"], cols, b["seq"])
+    log_event(conn, run_id, "silver", f"{table}:{b['source_id']}", "acl_narrowed",
+              f"v{version}: {old_acl} -> {narrowed} (record quarantined, ACL restriction still applied)")
+    return True
 
 
 def apply(conn, run_id: str, bronze_seqs: list[int]) -> list[tuple[str, str, str]]:
@@ -156,6 +195,8 @@ def apply(conn, run_id: str, bronze_seqs: list[int]) -> list[tuple[str, str, str
         except ContractViolation as exc:
             # quarantine: keep bronze, skip silver, alert owner; the last good silver version stays current
             log_event(conn, run_id, "silver", f"{table}:{b['source_id']}", "quarantined", str(exc))
+            if _narrow_acl_of_quarantined(conn, run_id, table, b):
+                changed.append((table, b["source_id"], "update"))  # gold and the views must be recomputed
             continue
         version = _scd2_write(conn, table, b["source_id"], cols, seq)
         changed.append((table, b["source_id"], b["op"]))

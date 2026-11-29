@@ -11,7 +11,6 @@ import hashlib
 from datetime import datetime, timezone
 
 from kb.config import ACTION_TYPES, LIVE_READS, DEMAND_CUSTOMER_WEIGHT, DEMAND_LOST_WEIGHT, GAP_SCORE_THRESHOLD
-from kb.connectors.sources import CONNECTORS
 from kb.db import dumps, loads, now, session
 from kb.gateway import audit
 from kb.gateway.connections import ConnectionDenied
@@ -100,62 +99,79 @@ def neighbors(caller: Caller, object_id: str) -> dict:
         return {"object_id": object_id, "links": out, **_freshness(conn)}
 
 
+MASKED = "***masked***"
+
+
+def _demand_rows(conn, caller: Caller) -> list[dict]:
+    """Demand per feature request from the rows the caller may see, with NUMERIC values, best first.
+
+    No masking here: policy decisions (thresholds, gaps) must not depend on whether the caller may see amounts.
+    The tools that return rows call `_mask_amounts` at the very end."""
+    agg: dict[str, dict] = {}
+    for r in conn.execute("SELECT * FROM view_demand_input"):
+        if not can_see(caller, loads(r["acl"])):
+            continue
+        a = agg.setdefault(r["feature_request_id"], {"weighted_open_eur": 0.0, "lost_eur": 0.0,
+                                                     "customers": set(), "deals": []})
+        a["weighted_open_eur"] += r["weighted_open_eur"]
+        a["lost_eur"] += r["lost_eur"]
+        if r["customer_id"]:           # a deal whose account is gone has no customer: do not count None
+            a["customers"].add(r["customer_id"])
+        a["deals"].append(f"{r['deal_id']}@v{r['deal_version']}")
+    rows = []
+    for fr_id, a in agg.items():
+        fr = loads(conn.execute("SELECT props FROM gold_object WHERE object_id=?", (fr_id,)).fetchone()["props"])
+        epic = conn.execute(
+            "SELECT o.* FROM gold_link l JOIN gold_object o ON o.object_id=l.src "
+            "WHERE l.rel='implements' AND l.dst=? AND l.status='confirmed' AND o.is_deleted=0", (fr_id,)).fetchone()
+        doc = conn.execute(
+            "SELECT o.* FROM gold_link l JOIN gold_object o ON o.object_id=l.src "
+            "WHERE l.rel='describes' AND l.dst=? AND o.is_deleted=0", (fr_id,)).fetchone()
+        score = a["weighted_open_eur"] + DEMAND_LOST_WEIGHT * a["lost_eur"] + DEMAND_CUSTOMER_WEIGHT * len(a["customers"])
+        # Linked objects are policy-checked too: a visible deal must not leak an invisible epic or doc.
+        epic_hidden = epic is not None and not _visible(caller, epic)
+        e = loads(epic["props"]) if epic and not epic_hidden else None
+        doc = doc if doc and _visible(caller, doc) else None
+        rows.append({
+            "feature_request_id": fr_id, "title": fr["title"], "score": round(score),
+            "weighted_open_eur": round(a["weighted_open_eur"]), "lost_eur": round(a["lost_eur"]),
+            "customers": len(a["customers"]), "evidence": sorted(a["deals"]),
+            "epic": {"key": e["key"], "priority": e["priority"], "status": e["status"]} if e else None,
+            "epic_hidden": epic_hidden,
+            "doc": {"id": doc["object_id"], "status": loads(doc["props"])["status"]} if doc else None,
+        })
+    rows.sort(key=lambda r: -r["score"])
+    return rows
+
+
+def _mask_amounts(caller: Caller, rows: list[dict]) -> list[dict]:
+    """Hide commercial values from callers outside the commercial groups. Order and counts are kept."""
+    if sees_commercial(caller):
+        return rows
+    return [{**r, "score": MASKED, "weighted_open_eur": MASKED, "lost_eur": MASKED} for r in rows]
+
+
 def feature_demand(caller: Caller, top: int = 10) -> dict:
     """Governed metric: demand per feature request, computed only from rows the caller may see."""
     with session() as conn:
         _guard(conn, caller, "feature_demand", {"top": top})
-        agg: dict[str, dict] = {}
-        for r in conn.execute("SELECT * FROM view_demand_input"):
-            if not can_see(caller, loads(r["acl"])):
-                continue
-            a = agg.setdefault(r["feature_request_id"], {"weighted_open_eur": 0.0, "lost_eur": 0.0,
-                                                         "customers": set(), "deals": []})
-            a["weighted_open_eur"] += r["weighted_open_eur"]
-            a["lost_eur"] += r["lost_eur"]
-            a["customers"].add(r["customer_id"])
-            a["deals"].append(f"{r['deal_id']}@v{r['deal_version']}")
-        rows = []
-        for fr_id, a in agg.items():
-            fr = loads(conn.execute("SELECT props FROM gold_object WHERE object_id=?", (fr_id,)).fetchone()["props"])
-            epic = conn.execute(
-                "SELECT o.* FROM gold_link l JOIN gold_object o ON o.object_id=l.src "
-                "WHERE l.rel='implements' AND l.dst=? AND l.status='confirmed' AND o.is_deleted=0", (fr_id,)).fetchone()
-            doc = conn.execute(
-                "SELECT o.* FROM gold_link l JOIN gold_object o ON o.object_id=l.src "
-                "WHERE l.rel='describes' AND l.dst=? AND o.is_deleted=0", (fr_id,)).fetchone()
-            score = a["weighted_open_eur"] + DEMAND_LOST_WEIGHT * a["lost_eur"] + DEMAND_CUSTOMER_WEIGHT * len(a["customers"])
-            # Linked objects are policy-checked too: a visible deal must not leak an invisible epic or doc.
-            epic_hidden = epic is not None and not _visible(caller, epic)
-            e = loads(epic["props"]) if epic and not epic_hidden else None
-            doc = doc if doc and _visible(caller, doc) else None
-            row = {
-                "feature_request_id": fr_id, "title": fr["title"], "score": round(score),
-                "weighted_open_eur": round(a["weighted_open_eur"]), "lost_eur": round(a["lost_eur"]),
-                "customers": len(a["customers"]), "evidence": sorted(a["deals"]),
-                "epic": {"key": e["key"], "priority": e["priority"], "status": e["status"]} if e else None,
-                "epic_hidden": epic_hidden,
-                "doc": {"id": doc["object_id"], "status": loads(doc["props"])["status"]} if doc else None,
-            }
-            if not sees_commercial(caller):
-                row.update(score="***masked***", weighted_open_eur="***masked***", lost_eur="***masked***")
-                row["_rank"] = score  # ordering only; never returned
-            rows.append(row)
-        rows.sort(key=lambda r: -(r.get("_rank") or r["score"]))
-        for r in rows:
-            r.pop("_rank", None)
+        rows = _demand_rows(conn, caller)[:top]
         return {"metric": "feature_demand", "definition": "weighted_open + 0.5*lost_12m + 10k*customers",
-                "rows": rows[:top], **_freshness(conn)}
+                "rows": _mask_amounts(caller, rows), **_freshness(conn)}
 
 
 def roadmap_gaps(caller: Caller) -> dict:
-    """Feature requests whose demand is above threshold but that are unplanned or low priority."""
-    demand = feature_demand(caller, top=100)
+    """Feature requests whose demand is above threshold but that are unplanned or low priority.
+
+    The threshold is applied to the real score, whoever asks: a caller who may not see amounts must get the
+    same list of gaps as one who may (only the amounts in the output are masked)."""
     with session() as conn:
-        _guard(conn, caller, "roadmap_gaps", {})
+        _guard(conn, caller, "roadmap_gaps", {})     # first: a denied call must compute and audit nothing else
+        rows = _demand_rows(conn, caller)
+        fresh = _freshness(conn)
     gaps = []
-    for r in demand["rows"]:
-        score = r["score"] if isinstance(r["score"], (int, float)) else None
-        if score is not None and score < GAP_SCORE_THRESHOLD:
+    for r in rows:
+        if r["score"] < GAP_SCORE_THRESHOLD:
             continue
         if r["epic_hidden"]:  # an epic exists but this caller can't see it: not a gap they can judge
             continue
@@ -163,8 +179,8 @@ def roadmap_gaps(caller: Caller) -> dict:
             gaps.append({**r, "gap": "unplanned"})
         elif r["epic"]["priority"] >= 3 and r["epic"]["status"] != "DONE":
             gaps.append({**r, "gap": "under_prioritized"})
-    return {"gaps": gaps, "threshold": GAP_SCORE_THRESHOLD, "as_of": demand["as_of"],
-            "stale_data_warning": demand["stale_data_warning"]}
+    return {"gaps": _mask_amounts(caller, gaps), "threshold": GAP_SCORE_THRESHOLD, "as_of": fresh["as_of"],
+            "stale_data_warning": fresh["stale_data_warning"]}
 
 
 def search(caller: Caller, query: str, limit: int = 5) -> dict:

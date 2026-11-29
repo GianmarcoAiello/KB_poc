@@ -29,6 +29,7 @@ mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology
 | MCP gateway with row filtering, masking, agent scope and audit on every call | Identity: four hardcoded personas instead of an IdP. The runtime passes the user to MCP instead of an OAuth token, so identity is self-asserted (production: validated token) |
 | LangGraph agent with checkpointed state, approval `interrupt()`, resume, long-term memory | The Jira target is a mock MCP server (it writes to the mock DB, so the change flows back) |
 | Action gateway: typed actions, policy, idempotency, approval, verify-then-act | SQLite everywhere; BM25 search instead of hybrid/vector search |
+| Gold objects with lineage and a per-object ACL | Feature requests (derived objects) get a fixed internal ACL (`kb/pipeline/gold.py`, `FR_ACL`) instead of inheriting it from the deals they come from (production: union of the contributing records' ACLs) |
 
 ## Setup (3 commands)
 
@@ -95,7 +96,7 @@ Open http://localhost:8000. The top tabs are the three pages: **Roadmap agent** 
 - **Gateways** (`/gateways`): an overview of the three gateways and how they connect, then one block each, in call-path order. Two of them are local stand-ins for bought products:
   - **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools and action types each agent can see, and recent policy denials.
   - **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the KB gateway calls through it (writes after approval, and the live reads behind `live_get` / `live_search`); agents have no grant, and a tool outside the allow-list is denied and audited as `mcp_gateway`. Rate limits are design-only.
-  - **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap (`LLM_MAX_CALLS_PER_RUN`, default 60) for calls that carry a run id. The page shows totals, tokens per role, calls per run against the cap, and the latest calls.
+  - **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap for agent runs (`LLM_MAX_CALLS_PER_RUN`, default 60; ingestion runs are not capped). The page shows totals, tokens per role, calls per run against the cap, and the latest calls.
 
 With `LLM_PROVIDER=fake` everything runs offline and instantly; the model's choices are keyword rules, so use it to check the plumbing, not the quality.
 
@@ -132,6 +133,7 @@ The tests act as release gates:
 - **Actions:** deny, approver rights, separation of duties, execute scope, at-most-once claim, idempotency, verify-then-act, denials audited.
 - **Agent:** pause, resume and memory.
 - **Eval harness:** golden files, metrics, matrix gate and fake-mode runs of the eval suites.
+- **Pipeline maintenance:** a quarantined update still narrows the ACL (never widens it), moved deals keep one `for` link, orphaned feature requests are retired, deleted accounts leave no customer behind, ingestion is not subject to the agent call cap.
 - **Run view and gateways page:** step status and audit attribution per workflow step, scenario preview that starts nothing, locked decisions in the abort scenario, reset and used-data handling, no secrets in connection targets.
 - **Investigator:** tool scope, trajectories, restricted HR knowledge, live reads through the MCP gateway, step and call caps, prompt injection, no self-approval.
 
@@ -144,7 +146,7 @@ The tool was Claude Code (terminal and desktop app), with Sonnet subagents for b
 3. **Plan with Claude Code.** Before coding, a written plan: architecture, build order (sources, connectors, pipeline, gateway, agent, UI), what is real and what is mocked, and the scenarios that must work. The decision log served as the spec, so a fresh session could resume without the conversation history.
 4. **Review of the plan.** The human reviewed the plan before any code, with the design's rule in mind: anything not needed to show the five core ideas stays out or stays short. Fast-moving libraries (FastMCP, LangGraph) were checked against the installed versions rather than from memory.
 5. **Development with subagents.** The main session designed and integrated; Sonnet subagents took independent, well-specified pieces (mock servers, gateway stand-ins, the investigator agent, the eval runners) and a **review by a separate reviewer session** (no builder context) against the invariants of the design. Every finding was checked against the code before fixing, and each fix has a regression test. A last subagent reviewed the finished repository as an outside reader would: fresh clone, README setup, every scenario, deliverables against the brief. The UI was reworked late with the Impeccable design plugin: the human agreed a brief and clicked through a static mock before any code was written, and a subagent reviewed the Gateways page (read-only) with findings checked against the code before they were applied.
-6. **Test.** An offline suite (`LLM_PROVIDER=fake`, 129 tests) acts as release gates for the invariants. Before each commit, the app was also run end to end with the real LLM on fresh data and clicked through in a browser, which found bugs the unit tests did not.
+6. **Test.** An offline suite (`LLM_PROVIDER=fake`, 139 tests) acts as release gates for the invariants. Before each commit, the app was also run end to end with the real LLM on fresh data and clicked through in a browser, which found bugs the unit tests did not.
 7. **Evals at the end.** Evals were written last, once the system was stable (see [Evals](#evals-indicative-not-exhaustive)). The golden sets were written before any model output was seen, a perfect first run led to adding harder cases, and results were not used to tune prompts.
 
 **Where the human decided against or beyond the AI's proposal.** No LiteLLM or Docker: the gateways are local stand-ins, to keep the setup light. The PM proposes and a different role, the Head of Product, approves (separation of duties). The gateways had to be *visible* in the POC and per-agent tool visibility added. The investigator's external reads had to go through the KB gateway to stay compliant with the design. One eval label was kept against the model's output, and one ambiguous case was removed.
@@ -186,7 +188,7 @@ kb/gateway/            policy.py (incl. per-agent tool visibility) · service.py
                        connections.py + connections.yaml (MCP gateway stand-in) · jira/crm/wiki _mock_mcp.py (mock vendor servers)
 agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (background start/resume, polled by the UI) · investigator.py (ReAct loop)
 app/                   FastAPI + htmx: roadmap agent page (run view, knowledge data), /ask (investigator), /gateways
-tests/                 pipeline, policy-leak, actions, agent, gateways, investigator, eval harness (129 tests)
+tests/                 pipeline, policy-leak, actions, agent, gateways, investigator, eval harness (139 tests)
 evals/                 golden sets, runner (`python -m evals.run_evals`), metrics, results (gitignored)
 docs/                  design.pdf (deliverable 1)
 ```

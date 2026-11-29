@@ -309,11 +309,19 @@ def print_summary(results: list[Result], mode: str, split: str) -> set[str]:
         for res in group:
             for m in res.metrics:
                 skipped = m["note"].startswith("skipped")
-                st = "skipped: fake" if skipped else verdict(m["metric"], m["value"])
+                if skipped:
+                    st = "skipped: fake"
+                elif group is facts and mode == "fake" and m["metric"] not in GATES_IN_FAKE:
+                    st = "n/a: fake"   # keyword stand-in: the value checks the harness, not model quality, and never gates
+                else:
+                    st = verdict(m["metric"], m["value"])
                 if st == "FAIL":
                     failed.add(m["metric"])
                 thr = "{} {}".format(*THRESHOLDS[m["metric"]]) if m["metric"] in THRESHOLDS else "-"
                 print(f"{m['metric']:44} {fmt(m['value']):>7} {m['n']:>4}  {thr:>10}  {st}")
+        if group is facts and mode == "fake":
+            print("\nFailing examples: not shown in fake mode (keyword stand-in, not model quality)")
+            continue
         fails = [e for r in group for e in r.examples if not e["pass"]]
         print(f"\nFailing examples ({len(fails)}):")
         for e in fails:

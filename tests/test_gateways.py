@@ -113,7 +113,7 @@ def test_gateways_page_explains_the_three_gateways_and_labels_mocks():
         assert anchor in html
     assert html.index('id="kb"') < html.index('id="mcp"') < html.index('id="model"')   # call-path order
     assert "not needed (mock server)" in html and "design-only" in html
-    assert "calls that carry a run id" in html                                        # what the cap really covers
+    assert "The cap applies to agent runs" in html                                        # what the cap really covers
     assert "cost cap" not in html.lower() and "budget" in html.lower()                # budgets only as design-only
 
 
@@ -129,3 +129,13 @@ def test_model_summary_reports_totals_and_calls_per_run():
     llm.invoke("agent", "hello", run_id="sum-1", fake=lambda: "x")
     s = model_gateway.summary()
     assert s["total"] >= 2 and any(r["run_id"] == "sum-1" and r["calls"] == 2 for r in s["per_run"])
+
+
+def test_call_cap_does_not_apply_to_ingestion_runs(monkeypatch):
+    """Ingestion is one transaction: a cap there would roll the whole batch back, and every retry would fail again."""
+    monkeypatch.setattr(config, "LLM_MAX_CALLS_PER_RUN", 2)
+    for _ in range(5):
+        llm.invoke("extraction", "p", run_id="ingest-xyz", fake=lambda: "ok")
+    with session() as conn:
+        assert conn.execute("SELECT count(*) FROM llm_calls WHERE run_id='ingest-xyz' AND status='ok'").fetchone()[0] == 5
+        assert conn.execute("SELECT count(*) FROM llm_calls WHERE run_id='ingest-xyz' AND status='blocked'").fetchone()[0] == 0

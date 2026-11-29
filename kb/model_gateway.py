@@ -6,7 +6,9 @@ Here it is a thin layer that `kb/llm.py` (the single choke point) calls for ever
 
 * role -> model mapping (`config.LLM_ROLES`);
 * one `llm_calls` row per call: role, model, tokens, latency, run id, status;
-* a hard per-run call cap (`config.LLM_MAX_CALLS_PER_RUN`): exceeding it raises and is audited.
+* a hard per-run call cap for agent runs (`config.LLM_MAX_CALLS_PER_RUN`): exceeding it raises and is audited.
+  Ingestion runs (`ingest-*`) are not capped: they run in a single transaction, so a cap would roll back the
+  whole batch and every retry would fail the same way.
 
 Works in `LLM_PROVIDER=fake` mode too (fake calls are logged, tokens are estimates).
 """
@@ -20,6 +22,9 @@ from kb import config
 from kb.db import now, session
 from kb.gateway import audit
 from kb.gateway.policy import Caller
+
+
+INGEST_RUN_PREFIX = "ingest-"   # ingestion runs (kb/pipeline/run.py) are one transaction: a cap would roll it back for good
 
 
 class CallCapExceeded(RuntimeError):
@@ -67,7 +72,7 @@ def track(role: str, run_id: str | None = None, conn=None):
         with session() as own:
             return fn(own)
 
-    if run_id:
+    if run_id and not run_id.startswith(INGEST_RUN_PREFIX):  # the cap guards agent runs, not batch ingestion
         def check(c):
             n = c.execute("SELECT count(*) FROM llm_calls WHERE run_id=? AND status!='blocked'", (run_id,)).fetchone()[0]
             if n >= config.LLM_MAX_CALLS_PER_RUN:
