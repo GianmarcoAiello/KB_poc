@@ -1,17 +1,36 @@
+{% macro amt(v) %}{% if v == '***masked***' %}<span class="mask" title="masked by the gateway">masked</span>{% else %}{{ v }}{% endif %}{% endmacro %}
+<div class="viewas" role="status">
+  <label class="who">Viewing as
+    <select id="persona" name="persona" hx-get="/panel/data" hx-target="#data" hx-trigger="change">
+      {% for pid, p in personas.items() %}<option value="{{ pid }}" {% if pid == persona %}selected{% endif %}>{{ p.name }}</option>{% endfor %}
+    </select></label>
+  <div class="rules">
+    {% for g in groups %}<span class="chip">group {{ g }}</span>{% endfor %}
+    {% if vis.rows_visible == 0 %}<span class="chip hid">no rows visible</span>
+    {% elif vis.deals_visible < vis.deals_total %}<span class="chip hid">row filter: {{ vis.deals_visible }} of {{ vis.deals_total }} deals visible</span>
+    {% else %}<span class="chip ok">all deals visible</span>{% endif %}
+    {% if vis.epics_hidden %}<span class="chip hid">{{ vis.epics_hidden }} epic{{ 's' if vis.epics_hidden != 1 }} hidden</span>{% endif %}
+    {% if vis.masked %}<span class="chip msk">amounts masked</span>{% elif vis.rows_visible %}<span class="chip ok">amounts visible</span>{% endif %}
+  </div>
+  <button type="button" class="ghost" hx-get="/panel/compare" hx-vals='{"persona":"{{ persona }}"}' hx-target="#compare">Compare personas</button>
+</div>
+<div id="compare"></div>
+
 <div class="muted">Metric <code>{{ demand.metric }}</code> = {{ demand.definition }} · as of {{ demand.as_of }}
   {% if demand.stale_data_warning %}<span class="pill denied">stale_data_warning</span>{% endif %}</div>
 <table>
-  <tr><th>Feature request (gold)</th><th>Score</th><th>Weighted open €</th><th>Lost €</th><th>Cust.</th><th>Epic</th><th>Doc</th><th>Gap</th></tr>
+  <tr><th>Feature request (gold)</th><th class="n">Score</th><th class="n">Weighted open €</th><th class="n">Lost €</th><th class="n">Cust.</th><th>Epic</th><th>Doc</th><th>Gap</th></tr>
   {% for r in demand.rows %}
   <tr>
     <td><b>{{ r.title }}</b><div class="muted">{{ r.evidence|join(', ') }}</div></td>
-    <td>{{ r.score }}</td><td>{{ r.weighted_open_eur }}</td><td>{{ r.lost_eur }}</td><td>{{ r.customers }}</td>
-    <td>{% if r.epic %}{{ r.epic.key }} · P{{ r.epic.priority }}<div class="muted">{{ r.epic.status }}</div>{% else %}<span class="muted">none</span>{% endif %}</td>
+    <td class="n">{{ amt(r.score) }}</td><td class="n">{{ amt(r.weighted_open_eur) }}</td><td class="n">{{ amt(r.lost_eur) }}</td><td class="n">{{ r.customers }}</td>
+    <td>{% if r.epic %}{{ r.epic.key }} · P{{ r.epic.priority }}<div class="muted">{{ r.epic.status }}</div>{% elif r.epic_hidden %}<span class="chip hid">hidden</span>{% else %}<span class="muted">none</span>{% endif %}</td>
     <td>{% if r.doc %}{{ r.doc.id }}<div class="muted">{{ r.doc.status }}</div>{% else %}<span class="muted">none</span>{% endif %}</td>
     <td>{% if gaps.get(r.feature_request_id) %}<span class="pill pending_approval">{{ gaps[r.feature_request_id] }}</span>{% endif %}</td>
   </tr>
   {% else %}<tr><td colspan="8" class="muted">Nothing visible to this persona.</td></tr>{% endfor %}
 </table>
+{% if vis.deals_visible < vis.deals_total and vis.rows_visible %}<div class="note">The gateway removes deals this user may not read <i>before</i> computing the score, so these numbers are sums over the visible deals only.</div>{% endif %}
 
 <h3>Layer sizes</h3>
 <div class="row">{% for k, n in counts.items() %}<span class="pill">{{ k }}: {{ n }}</span>{% endfor %}</div>

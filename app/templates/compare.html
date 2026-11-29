@@ -1,0 +1,8 @@
+<div class="block"><h3>Same question, four people</h3>
+  <p class="sub">“Which feature requests have the most demand?” Same gateway and data; each answer is filtered and masked by who asks.</p>
+  <div class="cmp">
+    {% for c in cols %}<div class="{{ 'mine' if c.id == persona }}"><h4>{{ c.name }}</h4>
+      <span class="chip {{ 'ok' if c.rows else 'hid' }}">{{ c.rows|length }} row{{ 's' if c.rows|length != 1 }}</span>
+      {% if c.masked %}<span class="chip msk">amounts masked</span>{% endif %}
+      <ol>{% for r in c.rows %}<li>{{ r.title }}{% if r.score != '***masked***' %} · {{ r.score }}{% endif %}</li>{% else %}<li style="list-style:none;margin-left:-18px" class="muted">nothing visible</li>{% endfor %}</ol></div>{% endfor %}
+  </div></div>

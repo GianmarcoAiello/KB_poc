@@ -105,3 +105,27 @@ def test_gateways_page_renders():
     assert "briefing-agent" in html and "roadmap-agent" in html
     assert "agent" in html and "extraction" in html
     assert 'href="/gateways"' in TestClient(app).get("/").text
+
+
+def test_gateways_page_explains_the_three_gateways_and_labels_mocks():
+    html = TestClient(__import__("app.main", fromlist=["app"]).app).get("/gateways").text
+    for anchor in ('id="kb"', 'id="mcp"', 'id="model"'):
+        assert anchor in html
+    assert html.index('id="kb"') < html.index('id="mcp"') < html.index('id="model"')   # call-path order
+    assert "not needed (mock server)" in html and "design-only" in html
+    assert "calls that carry a run id" in html                                        # what the cap really covers
+    assert "cost cap" not in html.lower() and "budget" in html.lower()                # budgets only as design-only
+
+
+def test_connection_target_never_shows_url_secrets():
+    from app.main import _safe_target
+
+    assert _safe_target("https://user:tok@vendor.example/mcp?token=SECRET#x") == "https://vendor.example/mcp"
+    assert _safe_target("kb.gateway.jira_mock_mcp:jira_mcp") == "kb.gateway.jira_mock_mcp:jira_mcp"
+
+
+def test_model_summary_reports_totals_and_calls_per_run():
+    llm.invoke("agent", "hello", run_id="sum-1", fake=lambda: "x")
+    llm.invoke("agent", "hello", run_id="sum-1", fake=lambda: "x")
+    s = model_gateway.summary()
+    assert s["total"] >= 2 and any(r["run_id"] == "sum-1" and r["calls"] == 2 for r in s["per_run"])

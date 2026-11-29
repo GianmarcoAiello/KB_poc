@@ -100,4 +100,8 @@ def summary() -> dict:
             "max(tokens_estimated) AS estimated, round(avg(latency_ms)) AS avg_latency_ms "
             "FROM llm_calls GROUP BY role, model ORDER BY role")]
         recent = [dict(r) for r in conn.execute("SELECT * FROM llm_calls ORDER BY seq DESC LIMIT 10")]
-    return {"by_role": rows, "recent": recent, "cap": config.LLM_MAX_CALLS_PER_RUN}
+        total = conn.execute("SELECT count(*) FROM llm_calls").fetchone()[0]
+        per_run = [dict(r) for r in conn.execute(
+            "SELECT run_id, count(*) AS calls, sum(status='blocked') AS blocked FROM llm_calls WHERE run_id IS NOT NULL "
+            "GROUP BY run_id ORDER BY max(seq) DESC LIMIT 6")]
+    return {"by_role": rows, "recent": recent, "cap": config.LLM_MAX_CALLS_PER_RUN, "total": total, "per_run": per_run}

@@ -1,19 +1,94 @@
+{# Run view: stepper + one detail panel per workflow step. Needs: run, view (from _run_view), scenario, actions, error. #}
 {% set v = run["values"] %}
-{% if error %}<div class="err">{{ error }}</div>{% endif %}
-<div class="muted">Run <code>{{ run.run_id }}</code> · user <b>{{ v.user }}</b> · agent <code>roadmap-agent</code> ·
-  {% if run.waiting %}<span class="pill pending_approval">paused: waiting for approval (state checkpointed)</span>
-  {% elif run.done %}<span class="pill executed">finished</span>{% endif %}</div>
+{% set who = persona or v.user %}
+{% set sc = scenarios.get(scenario) %}
+{% set icon = {
+  'done': '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10.5l4 4 8-9"/></svg>',
+  'pause': '<svg width="18" height="18" viewBox="0 0 20 20" fill="currentColor"><rect x="5" y="4" width="3.6" height="12" rx="1"/><rect x="11.4" y="4" width="3.6" height="12" rx="1"/></svg>',
+  'bad': '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>',
+  'skip': '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 10h10"/></svg>',
+  'run': '<svg class="spin" width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M10 3a7 7 0 1 1-7 7"/></svg>',
+  'todo': '<svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="3"/></svg>'} %}
+{% set label = {'run': 'running', 'done': 'done', 'pause': 'paused', 'bad': 'failed', 'skip': 'skipped', 'todo': 'waiting'} %}
+<span id="idchip" class="idchip" hx-swap-oob="true">Run as <b>{{ personas[who].name }}</b> · groups {{ personas[who].groups|join(', ') }}</span>
+{% if run.running %}<div hx-get="/agent/run/{{ run.run_id }}?persona={{ who }}&scenario={{ scenario }}" hx-trigger="every 1s" hx-target="#run" hx-swap="innerHTML"></div>{% endif %}
 
-<h3>Trace</h3>
-<ol class="trace">
-  {% for t in v.trace %}<li><b>{{ t.step }}</b> — {{ t.summary }}
-    {% if t.detail.denials %}{% for d in t.detail.denials %}<div class="err">{{ d }}</div>{% endfor %}{% endif %}
-  </li>{% endfor %}
+<div class="head"><div class="t"><h2>{{ sc.title if sc else 'Agent run' }}</h2>{% if sc %}<p>{{ sc.blurb }}</p>{% endif %}</div>
+  {% if run.done and not run.running %}<button class="btn" hx-post="/agent/run" hx-vals='{"persona":"{{ who }}","scenario":"{{ scenario }}"}' hx-target="#run">Run again</button>{% endif %}</div>
+
+<div class="runmeta"><span>Agent <b>roadmap-agent</b> <span class="badge real">real</span></span>
+  <span>Run <b><code>{{ run.run_id }}</code></b></span>
+  <span>State <b>{% if run.waiting %}paused, waiting for approval (state checkpointed){% elif run.preparing %}resetting the demo data{% elif run.running %}running{% elif run.done %}finished{% else %}starting{% endif %}</b></span></div>
+
+{% set locked = scenario == 'abort' and run.waiting and not jira_changed %}
+{% if scenario == 'abort' and (run.waiting or jira_changed) %}
+<div class="stepcall {{ 'todo' if not jira_changed else 'done' }}" role="status">
+  {% if not jira_changed %}
+    <div><b>Do this first.</b> The agent is waiting for a decision. Before anyone decides, change Jira behind its back, otherwise this scenario is the same as the happy path.</div>
+    <button type="button" class="btn" hx-post="/agent/run/{{ run.run_id }}/jira" hx-vals='{"scenario":"{{ scenario }}"}' hx-target="#run">Someone sets PROD-311 to P2 in Jira</button>
+  {% else %}
+    <div><b>Jira changed.</b> PROD-311 is now P2 in Jira, but the knowledge base and the agent still believe it is P3. Now decide on the action as Hugo.</div>
+  {% endif %}
+  <span class="muted">Jira is a <span class="badge">mock</span> here; the KB copy is not refreshed on purpose.</span>
+</div>
+{% endif %}
+{% if run.preparing %}<div class="stepcall todo" role="status"><div><b>Resetting the demo data first.</b> Sources are restored and re-ingested (up to a minute with a real model), then the agent starts.</div></div>{% endif %}
+<ol class="stepper" aria-label="Agent workflow" data-run="{{ run.run_id }}">
+  {% for s in view.steps %}
+  <li class="step {{ s.status }} {% if loop.index0 == view.selected %}sel{% endif %} {% if s.node == 'await_approval' %}human{% endif %}">
+    <button type="button" data-step="{{ loop.index0 }}" aria-label="{{ s.label }}, {{ label[s.status] }}">
+      <span class="dot">{{ icon[s.status]|safe }}</span>
+      <span><span class="nm">{{ s.label }}</span><br><span class="st">{{ label[s.status] if s.status != 'todo' else s.role }}</span></span>
+    </button>
+  </li>
+  {% endfor %}
 </ol>
 
-{% if actions %}
-<h3>Actions</h3>
-{% for a in actions %}{% with target="#run", run_id=run.run_id %}{% include "_action.html" %}{% endwith %}{% endfor %}
-{% endif %}
+{% for s in view.steps %}
+<section class="detail" id="step-{{ loop.index0 }}" {% if loop.index0 != view.selected %}hidden{% endif %} aria-live="polite">
+  <div class="top"><h3>{{ s.label }} <span class="pill {{ 'deny' if s.status == 'bad' else 'allow' if s.status == 'done' else 'pending_approval' if s.status == 'pause' else 'pending_approval' if s.status == 'run' else '' }}">{{ label[s.status] }}</span></h3>
+    <div class="seg" role="group" aria-label="Detail level">
+      <button type="button" data-level="plain">What happened</button><button type="button" data-level="hood">Under the hood</button></div></div>
+  {% if s.status == 'todo' %}
+    <p class="plain muted">This step has not run yet. {{ s.doc }}</p>
+  {% elif s.status == 'run' %}
+    <p class="plain">{{ s.doc }}</p><p class="plain"><b>Running…</b> This page updates as soon as the step finishes.</p>
+  {% else %}
+    <p class="plain">{{ s.doc }}</p>
+    {% if s.summary %}<p class="plain"><b>{{ s.summary }}</b></p>{% endif %}
+    {% if s.node == 'draft' and s.detail.proposals %}<ul class="lines">{% for p in s.detail.proposals %}<li>{{ p.action_type }} for {{ p.feature_request_id }}: {{ p.rationale }}</li>{% endfor %}</ul>{% endif %}
+    {% if s.node == 'propose' %}<ul class="lines">{% for a in actions %}<li><code>{{ a.action_id }}</code> {{ a.type }}: {{ a.status }}{% if a.decision_note %} ({{ a.decision_note }}){% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if s.node == 'execute' and s.detail.results %}<ul class="lines">{% for k, r in s.detail.results.items() if r %}<li><code>{{ k }}</code>: {{ r }}</li>{% endfor %}</ul>{% endif %}
 
-{% if v.memo %}<h3>Memo</h3><pre>{{ v.memo }}</pre>{% endif %}
+    <div class="hood">
+      <div><h4>Path</h4><div class="flow">
+        {% for p in s.path %}{% if not loop.first %}<span class="arrow">→</span>{% endif %}<span class="node {{ p[0] if p[0] != 'agent' else '' }}">{{ p[1] }}{% if p|length > 2 %} <span class="badge">mock</span>{% endif %}</span>{% endfor %}
+      </div></div>
+      {% if s.detail.tools %}<div><h4>Tools called</h4><code>{{ s.detail.tools|join(' · ') }}</code></div>{% endif %}
+      {% if s.denied %}<div><h4>Policy</h4>{% for r in s.denied %}<div class="policy deny">{{ 'Aborted' if r.decision == 'abort' else 'Denied' }}: {{ r.rule }}</div>{% endfor %}</div>
+      {% else %}{% set allowed = s.audit|selectattr('decision', 'equalto', 'allow')|list %}{% set human = s.audit|selectattr('decision', 'in', ['approved', 'rejected'])|list %}
+        {% if allowed or human %}<div><h4>Policy</h4>
+          {% if allowed %}<div class="policy">{{ allowed|length }} gateway call{{ 's' if allowed|length != 1 }} allowed.</div>{% endif %}
+          {% for r in human %}<div class="policy info">Human decision: <b>{{ r.decision }}</b> by {{ r.user }} ({{ r.rule }}).</div>{% endfor %}</div>{% endif %}
+      {% endif %}
+      {% if s.llm %}<div><h4>Model gateway</h4><div class="policy info">{{ s.llm|length }} call{{ 's' if s.llm|length != 1 }} · {{ s.llm|map(attribute='model')|unique|join(', ') }} · {{ s.tokens }} tokens · {{ s.latency }} ms</div></div>{% endif %}
+      {% if s.audit %}<div><h4>Audit rows written by this step</h4>
+        <table><thead><tr><th>#</th><th>event</th><th>tool</th><th>user</th><th>decision</th><th>rule</th></tr></thead><tbody>
+        {% for r in s.audit %}<tr><td class="num nw">{{ r.seq }}</td><td class="nw">{{ r.event }}</td><td><code>{{ r.tool }}</code></td><td class="nw">{{ r.user }}</td>
+          <td class="nw"><span class="pill {{ 'deny' if r.decision in ('deny','abort','rejected') else 'allow' }}">{{ r.decision }}</span></td><td class="muted">{{ r.rule }}</td></tr>{% endfor %}
+        </tbody></table></div>{% endif %}
+    </div>
+
+    {% if s.node == 'await_approval' and actions %}
+    <div class="inbox"><h4>{% if run.waiting %}Waiting for a decision{% else %}Decisions{% endif %}</h4>
+      {% for a in actions %}{% with target="#run", run_id=run.run_id, locked=locked %}{% include "_action.html" %}{% endwith %}{% endfor %}
+      {% if error %}<div class="refuse" role="alert">{{ error }}</div>{% endif %}
+      {% if run.waiting %}<div class="sod">Only group roadmap-approvers can decide, and never the proposer of the action. Try deciding as the proposer first.</div>
+
+      {% endif %}
+    </div>
+    {% endif %}
+    {% if s.node == 'report' and v.memo %}<div class="memo md">{{ v.memo|md }}</div>{% endif %}
+  {% endif %}
+</section>
+{% endfor %}
