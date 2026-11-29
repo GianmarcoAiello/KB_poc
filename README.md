@@ -2,7 +2,7 @@
 
 ShopFully & Flipp · AI Engineer take-home.
 
-- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (23 pages, A4).
+- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (24 pages, A4).
 - **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
 - **How AI was used to build it:** [AI-SDLC](#how-ai-was-used-ai-sdlc) below.
 
