@@ -250,5 +250,6 @@ def build_graph(checkpoint_path=None):
     g.add_edge("report", END)
     path = checkpoint_path or config.CHECKPOINT_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    saver = SqliteSaver(sqlite3.connect(path, check_same_thread=False))
+    # Runs execute in background threads while the UI polls their checkpoints: wait for locks instead of failing.
+    saver = SqliteSaver(sqlite3.connect(path, check_same_thread=False, timeout=30))
     return g.compile(checkpointer=saver)

@@ -1,0 +1,6 @@
+{# Shared top navigation. Needs: nav_active ('roadmap' | 'ask' | 'gateways'). #}
+<nav class="pages" aria-label="Pages">
+  <a href="/" {% if nav_active == 'roadmap' %}class="on" aria-current="page"{% endif %}>Roadmap agent</a>
+  <a href="/ask" {% if nav_active == 'ask' %}class="on" aria-current="page"{% endif %}>Investigator</a>
+  <a href="/gateways" {% if nav_active == 'gateways' %}class="on" aria-current="page"{% endif %}>Gateways</a>
+</nav>

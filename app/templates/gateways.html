@@ -6,70 +6,140 @@
   <title>Gateways · Knowledge platform POC</title>
   <script src="https://unpkg.com/htmx.org@2.0.4/dist/htmx.min.js"></script>
   {% include "_style.html" %}
-  <style>section { overflow-x:auto; }</style>
 </head>
 <body>
+{% macro when(r) %}{{ r.at[11:19] }}{% endmacro %}
+{% macro person(r) %}{{ r.user }} · {{ r.agent or 'human' }}{% endmacro %}
 <header>
   <h1>Agent-ready knowledge platform</h1><span class="tag">POC · gateways</span>
-  <a href="/" style="color:#fff">Back to the demo</a>
-  <a href="/ask" style="color:#fff">Ask the investigator</a>
 </header>
-<main>
-  <div>
-    <section>
-      <h2>MCP gateway (stand-in): connection registry</h2>
-      <div class="muted">Bought in production (D-095). Here: <code>kb/gateway/connections.yaml</code>. Only the KB gateway may use it (principals <code>action-gateway</code> and <code>kb-gateway-read</code>); agents have no grant. Credentials are env var names, never values. Rate limits are design-only.</div>
-      <table>
-        <tr><th>Server</th><th>Transport</th><th>Credential ref</th><th>Owner</th><th>Allowed tools</th></tr>
-        {% for c in connections %}
-        <tr><td><b>{{ c.name }}</b></td><td>{{ c.transport }}<div class="muted">{{ c.target }}</div></td>
-          <td><code>{{ c.credential_ref }}</code> <span class="pill {{ 'executed' if c.credential_set else '' }}">{{ 'set' if c.credential_set else 'not set' }}</span></td>
-          <td>{{ c.owner }}</td><td>{% for t in c.allowed_tools %}<code>{{ t }}</code> {% endfor %}</td></tr>
-        {% endfor %}
-      </table>
-      <h3>Last denied connection attempts</h3>
-      <table>
-        <tr><th>When</th><th>Run</th><th>User · agent</th><th>Tool</th><th>Rule</th></tr>
+{% set nav_active = 'gateways' %}{% include "_nav.html" %}
+<main class="page">
+  <div class="head"><div class="t"><h2>Three gateways, three jobs</h2>
+    <p>Everything an agent reads, does or asks a model passes through one of them. Here is what each one is for, how they connect, and what each is doing right now.</p></div></div>
+
+  <section class="block" aria-labelledby="overview">
+    <h3 id="overview" class="sr">How the gateways connect</h3>
+    <div class="paths">
+      <div class="flow"><span class="node">Agent</span><span class="arrow">→</span><a class="node gw" href="#kb">KB gateway</a><span class="arrow">→</span><a class="node gw" href="#mcp">MCP gateway</a><span class="arrow">→</span><span class="node src">Jira · CRM · wiki <span class="badge">mock</span></span></div>
+      <div class="flow"><span class="node">Agent or pipeline</span><span class="arrow">→</span><a class="node gw" href="#model">Model gateway</a><span class="arrow">→</span><span class="node src">LLM {% if provider == 'fake' %}<span class="badge">fake</span>{% endif %}</span></div>
+    </div>
+    <dl class="defs">
+      <dt><a href="#kb">KB gateway</a> <span class="badge real">real</span> <span class="muted">built by us</span></dt>
+      <dd>Decides what each agent may see and do. Every call is checked against policy (the user’s permissions ∩ the agent’s scope) and written to the audit log.</dd>
+      <dt><a href="#mcp">MCP gateway</a> <span class="badge">stand-in</span> <span class="muted">bought in production</span></dt>
+      <dd>Holds the connections to outside systems: which tools may be called, and a reference to the credential. Only the KB gateway can use it; agents have no path to it.</dd>
+      <dt><a href="#model">Model gateway</a> <span class="badge">stand-in</span> <span class="muted">bought in production</span></dt>
+      <dd>The only way to reach a language model. It names the model for each role, logs every call, and stops a run that makes too many.</dd>
+    </dl>
+    <p class="muted">“Bought in production” is a design decision (see the design document, section 5.6). In this POC each stand-in is a small layer in the code, so the behaviour is real but the product is not.</p>
+  </section>
+
+  <section class="block" id="kb" aria-labelledby="kb-h">
+    <h3 id="kb-h">KB gateway: what each agent may see and do</h3>
+    <p class="sub">Each agent gets its own filtered tool list, from <code>policy.visible_tools(agent)</code>. Hiding a tool is only a convenience: every call is still policy-checked and audited.</p>
+    <div class="tw"><table>
+      <caption class="sr">Tools and action types visible to each agent</caption>
+      <thead><tr><th scope="col">Agent</th><th scope="col">Visible tools</th><th scope="col">Action types it may propose</th></tr></thead>
+      <tbody>
+      {% for a in agents %}
+      <tr><th scope="row">{{ a.name }}</th><td>{% for t in a.tools %}<code>{{ t }}</code> {% endfor %}</td>
+        <td>{% for t in a.action_types %}<code>{{ t }}</code> {% else %}<span class="muted">none: read-only</span>{% endfor %}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    <details {% if kb_denied %}open{% endif %}><summary>Recent policy denials ({{ kb_denied|length }})</summary>
+      <div class="tw"><table>
+        <caption class="sr">Recent denials by the KB gateway</caption>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Run</th><th scope="col">User · agent</th><th scope="col">Event</th><th scope="col">Rule</th></tr></thead>
+        <tbody>
+        {% for r in kb_denied %}
+        <tr><td class="nw num">{{ when(r) }}</td><td class="nw"><code>{{ r.run_id or '' }}</code></td><td class="nw">{{ person(r) }}</td><td>{{ r.event }} · <code>{{ r.tool }}</code></td><td class="muted">{{ r.rule }}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No policy denials yet. Run the Policy deny scenario, or decide as the proposer.</td></tr>{% endfor %}
+        </tbody></table></div>
+      <p class="muted">The full audit trail, with every allowed call too, is under Roadmap agent → Knowledge data.</p>
+    </details>
+  </section>
+
+  <section class="block" id="mcp" aria-labelledby="mcp-h">
+    <h3 id="mcp-h">MCP gateway: connections to outside systems <span class="badge">stand-in</span></h3>
+    <p class="sub">The registry is <code>kb/gateway/connections.yaml</code>. Only these service principals may use it: {% for p in principals %}<code>{{ p }}</code>{{ ', ' if not loop.last }}{% endfor %}. Credentials are stored as the <i>name</i> of an environment variable, never as a value. Rate limits are <span class="badge">design-only</span>: not enforced here.</p>
+    <div class="tw"><table>
+      <caption class="sr">External MCP servers registered in the gateway</caption>
+      <thead><tr><th scope="col">Server</th><th scope="col">Transport and target</th><th scope="col">Credential</th><th scope="col">Owner</th><th scope="col">Allow-listed tools</th></tr></thead>
+      <tbody>
+      {% for c in connections %}
+      <tr><th scope="row">{{ c.name }} {% if c.mock %}<span class="badge">mock</span>{% endif %}</th>
+        <td>{{ c.transport }}<div class="muted"><code>{{ c.target }}</code></div></td>
+        <td><code>{{ c.credential_ref }}</code><br>{% if c.mock %}<span class="muted">not needed (mock server)</span>{% elif c.credential_set %}<span class="pill allow">set</span>{% else %}<span class="pill deny">missing</span>{% endif %}</td>
+        <td>{{ c.owner }}</td><td>{% for t in c.allowed_tools %}<code>{{ t }}</code> {% endfor %}</td></tr>
+      {% endfor %}
+      </tbody></table></div>
+    <details {% if denied %}open{% endif %}><summary>Denied connection attempts ({{ denied|length }})</summary>
+      <div class="tw"><table>
+        <caption class="sr">Recent denied connection attempts</caption>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Run</th><th scope="col">User · agent</th><th scope="col">Tool</th><th scope="col">Rule</th></tr></thead>
+        <tbody>
         {% for r in denied %}
-        <tr><td class="muted">{{ r.at[11:19] }}</td><td><code>{{ r.run_id or '' }}</code></td><td>{{ r.user }} · {{ r.agent or 'human' }}</td>
-          <td>{{ r.tool }}</td><td class="muted">{{ r.rule }}</td></tr>
-        {% else %}<tr><td colspan="5" class="muted">none</td></tr>{% endfor %}
-      </table>
-    </section>
-    <section>
-      <h2>KB gateway (ours): tools each agent can see</h2>
-      <div class="muted">From <code>policy.visible_tools(agent)</code>. Hiding is least-privilege UX; every call is still policy-checked and audited.</div>
-      <table>
-        <tr><th>Agent</th><th>Visible tools</th><th>Action types</th></tr>
-        {% for a in agents %}
-        <tr><td><b>{{ a.name }}</b></td><td>{% for t in a.tools %}<code>{{ t }}</code> {% endfor %}</td>
-          <td>{% for t in a.action_types %}<code>{{ t }}</code> {% else %}<span class="muted">none</span>{% endfor %}</td></tr>
-        {% endfor %}
-      </table>
-    </section>
-  </div>
-  <div>
-    <section>
-      <h2>Model gateway (stand-in): LLM calls per role</h2>
-      <div class="muted">Bought in production (D-095). Here: <code>kb/model_gateway.py</code> in front of <code>kb/llm.py</code>. Call cap per run: <b>{{ llm.cap }}</b>. Provider: <code>{{ provider }}</code>. Tokens marked ~ are estimates.</div>
-      <table>
-        <tr><th>Role</th><th>Model</th><th>Calls</th><th>Errors</th><th>Blocked</th><th>Prompt tok.</th><th>Completion tok.</th><th>Avg ms</th></tr>
-        {% for r in llm.by_role %}
-        <tr><td><b>{{ r.role }}</b></td><td>{{ r.model }}</td><td>{{ r.calls }}</td><td>{{ r.errors }}</td><td>{{ r.blocked }}</td>
-          <td>{{ '~' if r.estimated }}{{ r.prompt_tokens if r.prompt_tokens is not none else '' }}</td>
-          <td>{{ '~' if r.estimated }}{{ r.completion_tokens if r.completion_tokens is not none else '' }}</td><td>{{ r.avg_latency_ms }}</td></tr>
-        {% else %}<tr><td colspan="8" class="muted">no calls yet (cached AI facts are not calls)</td></tr>{% endfor %}
-      </table>
-      <h3>Recent calls</h3>
-      <table>
-        <tr><th>When</th><th>Role</th><th>Run</th><th>Status</th><th>ms</th></tr>
+        <tr><td class="nw num">{{ when(r) }}</td><td class="nw"><code>{{ r.run_id or '' }}</code></td><td class="nw">{{ person(r) }}</td><td><code>{{ r.tool }}</code></td><td class="muted">{{ r.rule }}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No denied connection attempts yet.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </details>
+  </section>
+
+  <section class="block" id="model" aria-labelledby="model-h">
+    <h3 id="model-h">Model gateway: every call to a language model <span class="badge">stand-in</span></h3>
+    <p class="sub">A thin layer in <code>kb/model_gateway.py</code>, in front of <code>kb/llm.py</code>. It maps each role to a model, logs each call, and enforces one control: at most <b>{{ llm.cap }}</b> calls per run. The cap counts calls that carry a run id (agent runs and ingestion runs).
+      {% if provider == 'fake' %}Provider is <code>fake</code>: no real model is called and all token counts are estimates.{% else %}Provider: <code>{{ provider }}</code>.{% endif %}
+      Routing, per-team keys and budgets belong to the bought product and are <span class="badge">design-only</span> here.</p>
+    {% set total_err = llm.by_role|sum(attribute='errors') %}{% set total_blk = llm.by_role|sum(attribute='blocked') %}
+    <div class="rules" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+      <span class="chip"><b>{{ llm.total }}</b> calls logged</span>
+      <span class="chip {{ 'hid' if total_err }}">{{ total_err }} errors</span>
+      <span class="chip {{ 'msk' if total_blk }}">{{ total_blk }} blocked by the cap</span>
+      <span class="chip">cap {{ llm.cap }} per run</span>
+    </div>
+    <div class="tw"><table>
+      <caption class="sr">LLM calls and tokens per role and model</caption>
+      <thead><tr><th scope="col">Role</th><th scope="col">Model</th><th scope="col" class="n">Calls</th><th scope="col" class="n">Errors</th><th scope="col" class="n">Blocked</th><th scope="col" class="n">Prompt tokens</th><th scope="col" class="n">Completion tokens</th><th scope="col" class="n">Avg ms</th></tr></thead>
+      <tbody>
+      {% for r in llm.by_role %}
+      <tr><th scope="row">{{ r.role }}</th><td>{{ r.model }}</td><td class="n">{{ r.calls }}</td><td class="n">{{ r.errors }}</td><td class="n">{{ r.blocked }}</td>
+        <td class="n">{{ '~' if r.estimated }}{{ r.prompt_tokens if r.prompt_tokens is not none else '' }}</td>
+        <td class="n">{{ '~' if r.estimated }}{{ r.completion_tokens if r.completion_tokens is not none else '' }}</td><td class="n">{{ r.avg_latency_ms|int }}</td></tr>
+      {% else %}<tr><td colspan="8" class="muted">No calls yet. AI facts reused from the cache are not calls.</td></tr>{% endfor %}
+      </tbody></table></div>
+    <p class="muted">~ means the token count is an estimate (about four characters per token), not usage reported by a provider.</p>
+
+    <details><summary>Calls per run, against the cap</summary>
+      <div class="tw"><table>
+        <caption class="sr">Number of LLM calls in the most recent runs</caption>
+        <thead><tr><th scope="col">Run</th><th scope="col" class="n">Calls</th><th scope="col" class="n">Blocked</th><th scope="col">Against the cap of {{ llm.cap }}</th></tr></thead>
+        <tbody>
+        {% for r in llm.per_run %}
+        <tr><td><code>{{ r.run_id }}</code></td><td class="n">{{ r.calls }}</td><td class="n">{{ r.blocked }}</td><td><meter min="0" max="{{ llm.cap }}" value="{{ [r.calls, llm.cap]|min }}" aria-label="{{ r.calls }} of {{ llm.cap }} calls"></meter></td></tr>
+        {% else %}<tr><td colspan="4" class="muted">No runs yet.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </details>
+    <details><summary>Latest calls (10 of {{ llm.total }})</summary>
+      <div class="tw scroll"><table>
+        <caption class="sr">The most recent LLM calls</caption>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Role</th><th scope="col">Run</th><th scope="col">Status</th><th scope="col" class="n">ms</th></tr></thead>
+        <tbody>
         {% for r in llm.recent %}
-        <tr><td class="muted">{{ r.ts[11:19] }}</td><td>{{ r.role }}</td><td><code>{{ r.run_id or '' }}</code></td>
-          <td><span class="pill {{ 'denied' if r.status != 'ok' else 'executed' }}">{{ r.status }}</span></td><td>{{ r.latency_ms }}</td></tr>
-        {% endfor %}
-      </table>
-    </section>
-  </div>
+        <tr><td class="nw num">{{ r.ts[11:19] }}</td><td>{{ r.role }}</td><td class="nw"><code>{{ r.run_id or '' }}</code></td>
+          <td><span class="pill {{ 'allow' if r.status == 'ok' else 'deny' }}">{{ r.status }}</span></td><td class="n">{{ r.latency_ms }}</td></tr>
+        {% else %}<tr><td colspan="5" class="muted">No calls yet.</td></tr>{% endfor %}
+        </tbody></table></div>
+    </details>
+    <details {% if cap_denied %}open{% endif %}><summary>Calls blocked by the cap ({{ cap_denied|length }})</summary>
+      <p class="muted">A blocked call is logged here as status <code>blocked</code> and in the audit trail as event <code>llm_call</code>, rule <code>call_cap</code>. It does not appear in the connection denials above.</p>
+      {% if cap_denied %}<div class="tw"><table>
+        <caption class="sr">Calls blocked by the per-run cap</caption>
+        <thead><tr><th scope="col">When (UTC)</th><th scope="col">Run</th><th scope="col">Role</th><th scope="col">Rule</th></tr></thead>
+        <tbody>{% for r in cap_denied %}<tr><td class="nw num">{{ when(r) }}</td><td class="nw"><code>{{ r.run_id or '' }}</code></td><td>{{ r.tool }}</td><td class="muted">{{ r.rule }}</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="muted">No call has hit the cap yet.</p>{% endif %}
+    </details>
+  </section>
 </main>
 </body>
 </html>

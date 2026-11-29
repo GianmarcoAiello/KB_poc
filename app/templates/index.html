@@ -10,53 +10,108 @@
 <body>
 <header>
   <h1>Agent-ready knowledge platform</h1><span class="tag">POC · roadmap signal agent</span>
-  <label>Acting as
-    <select id="persona" name="persona" hx-get="/panel/data" hx-target="#data" hx-trigger="change" hx-include="#persona">
-      {% for pid, p in personas.items() %}<option value="{{ pid }}">{{ p.name }} — {{ p.groups|join(', ') }}</option>{% endfor %}
-    </select>
-  </label>
-  <a href="/ask" style="color:#fff">Ask the investigator</a>
-  <a href="/gateways" style="color:#fff">Gateways</a>
-  <button class="ghost" hx-post="/reset" hx-target="#log">Reset demo</button>
+  <span class="sp"></span>
+  <span id="idchip" class="idchip">No run yet</span>
+  <button class="ghost" id="reset" hx-post="/reset" hx-target="#log" hx-disabled-elt="this"
+    hx-on::before-request="document.getElementById('log').innerHTML='<div class=note>Resetting the demo: sources are restored and re-ingested. This can take up to a minute with a real model.</div>'">Reset demo</button>
 </header>
-<main>
-  <div>
+{% set nav_active = 'roadmap' %}{% include "_nav.html" %}
+<div class="wrap">
+  <aside>
     <section>
       <h2>Scenarios</h2>
-      <div class="scen"><b>1 · Happy path (approve / reject)</b><div class="muted">As the PM, run the agent. It reads demand via MCP, proposes changes that need approval and pauses. As the Head of Product, approve one and reject the other (the PM can’t approve their own proposals: separation of duties). The agent resumes, verifies against Jira, executes and remembers the rejection.</div>
-        <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"pm"}' hx-target="#run">Run agent as PM</button></div></div>
-      <div class="scen"><b>2 · Policy deny</b><div class="muted">The Sales rep runs the same agent. Reads are filtered to UK deals, and the proposed change is denied (user ∩ agent scope), with the rule shown.</div>
-        <div class="row"><button hx-post="/agent/run" hx-vals='{"persona":"sales_rep"}' hx-target="#run">Run agent as Sales rep</button></div></div>
-      <div class="scen"><b>3 · Same question, different personas</b><div class="muted">Switch “Acting as” in the header and compare the demand table: the PM sees everything, the Sales rep sees only UK deals, and the Engineer sees amounts masked.</div></div>
-      <div class="scen"><b>4 · Change and delete propagation</b><div class="muted">Change the source systems. Ingestion picks up only the delta (bronze → silver → gold → views) and the ranking updates. Use the lineage panel to follow one deal.</div>
+      <div class="scenarios">
+        {% for key, s in scenarios.items() %}
+        <button type="button" class="sc" aria-pressed="false" hx-get="/scenario/{{ key }}" hx-target="#run">
+          <b>{{ s.title }}</b><span>{{ s.short }}</span></button>
+        {% endfor %}
+      </div>
+      <div class="muted" style="margin-top:14px"><span class="badge">mock</span> simulated component &nbsp; <span class="badge real">real</span> runs in the POC.
+        <br>Other scenarios (different personas, change and delete propagation) are in the Knowledge data tab. The investigator agent has its own page.</div>
+    </section>
+  </aside>
+
+  <main>
+    <div id="log"></div>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" id="tab-run" data-tab="run" aria-selected="true">Run</button>
+      <button type="button" role="tab" id="tab-data" data-tab="data" aria-selected="false">Knowledge data</button>
+    </div>
+
+    <div id="view-run">
+      <div id="run" data-level="plain"><div class="empty">Pick a scenario to run the agent. Each step will explain what happened, and what the platform did underneath.</div></div>
+    </div>
+
+    <div id="view-data" hidden>
+      <section>
+        <h2>Knowledge as seen by one person</h2>
+        <p class="muted" style="margin-top:0">Switch “Viewing as” to see the same data filtered and masked for a different person.</p>
+        <div id="data" hx-get="/panel/data" hx-trigger="load, refresh from:body" hx-include="#persona"></div>
+      </section>
+      <section>
+        <h2>Change the outside world</h2>
+        <p class="muted" style="margin-top:0">Edit a source system. Ingestion picks up only the delta (bronze → silver → gold → views) and the ranking updates.</p>
         <div class="row">
           {% for k in ['amount','add','delete'] %}<button class="ghost" hx-post="/mutate/{{ k }}" hx-target="#log">{{ mutations[k][0] }}</button>{% endfor %}
-        </div></div>
-      <div class="scen"><b>5 · Verify-then-act abort</b><div class="muted">Run the agent as PM (step 1) but don’t approve yet. Then click below: Jira changes under the agent’s feet. Approve: the action gateway re-reads Jira, sees the change and aborts.</div>
-        <div class="row"><button class="ghost" hx-post="/mutate/jira" hx-target="#log">{{ mutations['jira'][0] }}</button></div></div>
-      <div class="scen"><b>6 · Investigator agent (ReAct)</b><div class="muted">Ask an open question across Sales, Engineering, Product and HR. The LLM picks its own tools in a loop (KB reads, then live reads of Jira or the CRM through the MCP gateway); you see the trajectory, the cited answer and what each persona is not allowed to see (try the salary bands as Engineer vs HR).</div>
-        <div class="row"><a href="/ask"><button>Open the investigator</button></a></div></div>
-      <div id="log"></div>
-    </section>
-    <section>
-      <h2>Agent run</h2>
-      <div id="run"><p class="muted">No run yet. Start a scenario.</p></div>
-    </section>
-  </div>
-  <div>
-    <section>
-      <h2>Knowledge as seen by the selected persona</h2>
-      <div id="data" hx-get="/panel/data" hx-trigger="load, refresh from:body" hx-include="#persona"></div>
-    </section>
-    <section>
-      <h2>Lineage of one deal: bronze → silver → gold → view</h2>
-      <div id="lineage" hx-get="/panel/lineage" hx-trigger="load, refresh from:body"></div>
-    </section>
-    <section>
-      <h2>Audit log (latest first)</h2>
-      <div id="audit" class="scroll" hx-get="/panel/audit" hx-trigger="load, refresh from:body"></div>
-    </section>
-  </div>
-</main>
+        </div>
+      </section>
+      <section>
+        <h2>Lineage of one deal: bronze → silver → gold → view</h2>
+        <div id="lineage" hx-get="/panel/lineage" hx-trigger="load, refresh from:body"></div>
+      </section>
+      <section>
+        <h2>Audit log (latest first)</h2>
+        <div id="audit" class="scroll" hx-get="/panel/audit" hx-trigger="load, refresh from:body"></div>
+      </section>
+    </div>
+  </main>
+</div>
+<script>
+(function () {
+  var run = document.getElementById('run');
+  function level() { try { return localStorage.getItem('level') || 'plain'; } catch (e) { return 'plain'; } }
+  function applyLevel() {
+    var l = level(); run.dataset.level = l;
+    run.querySelectorAll('[data-level]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.level === l ? 'true' : 'false'); });
+  }
+  function showStep(i) {
+    run.querySelectorAll('.detail').forEach(function (d) { d.hidden = d.id !== 'step-' + i; });
+    run.querySelectorAll('.step').forEach(function (li) { var b = li.querySelector('[data-step]'); li.classList.toggle('sel', b && b.dataset.step === String(i)); });
+  }
+  function keepPin() {  // while a run is polled the server picks the step to show; a step the user clicked wins
+    var st = run.querySelector('.stepper');
+    if (st && run.dataset.pin && run.dataset.pinRun === st.dataset.run) showStep(run.dataset.pin);
+  }
+  function showTab(name) {
+    ['run', 'data'].forEach(function (t) {
+      document.getElementById('view-' + t).hidden = t !== name;
+      document.getElementById('tab-' + t).setAttribute('aria-selected', t === name ? 'true' : 'false');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var step = e.target.closest('[data-step]');
+    if (step) {
+      var st = run.querySelector('.stepper');
+      run.dataset.pin = step.dataset.step; run.dataset.pinRun = st ? st.dataset.run : '';
+      showStep(step.dataset.step);
+      return;
+    }
+    var lv = e.target.closest('.seg [data-level]');
+    if (lv) { try { localStorage.setItem('level', lv.dataset.level); } catch (err) {} applyLevel(); return; }
+    var sc = e.target.closest('.sc');
+    if (sc) { document.querySelectorAll('.sc').forEach(function (b) { b.setAttribute('aria-pressed', b === sc ? 'true' : 'false'); }); showTab('run'); return; }
+    var tab = e.target.closest('[data-tab]');
+    if (tab) showTab(tab.dataset.tab);
+  });
+  document.body.addEventListener('htmx:afterRequest', function (e) {
+    if (e.detail.pathInfo && e.detail.pathInfo.requestPath === '/reset') {
+      document.querySelectorAll('.sc').forEach(function (b) { b.setAttribute('aria-pressed', 'false'); });
+      run.dataset.pin = '';
+    }
+  });
+  document.body.addEventListener('htmx:afterSwap', function (e) { if (e.target.id === 'run') { applyLevel(); keepPin(); } });
+  applyLevel();
+})();
+</script>
 </body>
 </html>

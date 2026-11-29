@@ -1,0 +1,32 @@
+{# Preview of a scenario before it runs. Needs: key, sc, steps, persona. #}
+<span id="idchip" class="idchip" hx-swap-oob="true">Will run as <b>{{ personas[persona].name }}</b> · groups {{ personas[persona].groups|join(', ') }}</span>
+<div class="head"><div class="t"><h2>{{ sc.title }}</h2><p>{{ sc.blurb }}</p></div>
+  {% if not dirty %}<button type="button" class="btn" hx-post="/agent/run" hx-vals='{"persona":"{{ sc.persona }}","scenario":"{{ key }}"}' hx-target="#run" hx-disabled-elt="this">Run agent as {{ personas[sc.persona].name.split(' ')[0] }}</button>{% endif %}</div>
+{% if dirty %}
+<div class="stepcall todo" role="status">
+  <div><b>The demo data has been used.</b> Earlier runs left {{ dirty.actions }} executed or rejected action{{ 's' if dirty.actions != 1 }}{% if dirty.notes %} and {{ dirty.notes }} memory note{{ 's' if dirty.notes != 1 }}{% endif %}: Jira has changed and the agent remembers past decisions. A run on used data may find nothing to propose and skip the approval step.</div>
+  <div class="row" style="margin:0">
+    <button type="button" class="btn" hx-post="/agent/run" hx-vals='{"persona":"{{ sc.persona }}","scenario":"{{ key }}","fresh":"1"}' hx-target="#run" hx-disabled-elt="this">Reset data and run as {{ personas[sc.persona].name.split(' ')[0] }}</button>
+    <button type="button" class="btn ghost" hx-post="/agent/run" hx-vals='{"persona":"{{ sc.persona }}","scenario":"{{ key }}"}' hx-target="#run" hx-disabled-elt="this">Run on current data</button>
+  </div>
+</div>
+{% endif %}
+<div class="runmeta"><span>Agent <b>roadmap-agent</b> <span class="badge real">real</span></span><span>State <b>not started</b></span></div>
+
+<ol class="stepper" aria-label="Agent workflow preview">
+  {% for s in steps %}
+  <li class="step todo {% if loop.index0 == 3 %}human{% endif %}">
+    <div class="stepbtn"><span class="dot"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="3"/></svg></span>
+      <span><span class="nm">{{ s.label }}</span><br><span class="st">{{ s.role }}</span></span></div>
+  </li>
+  {% endfor %}
+</ol>
+
+<section class="detail">
+  <h3 style="margin-bottom:8px">What will happen</h3>
+  <ol class="lines" style="color:var(--ink);font-size:14px">
+    {% for s in steps %}<li><b>{{ s.label }}.</b> {{ s.doc }}</li>{% endfor %}
+  </ol>
+  <h3 style="margin:16px 0 8px">What to look for</h3>
+  <ul class="lines" style="color:var(--ink);font-size:14px">{% for w in sc.watch %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>

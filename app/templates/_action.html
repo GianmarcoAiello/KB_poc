@@ -1,17 +1,19 @@
 {# One action card with the approve/reject form. Needs: a (the action), run_id, target (htmx target for the answer). #}
-  <div class="scen">
+  <div class="act">
     <span class="pill {{ a.status }}">{{ a.status }}</span> <code>{{ a.action_id }}</code> <b>{{ a.type }}</b>
     <pre>{{ a.params | tojson(indent=1) }}</pre>
-    <div class="muted">Rationale: {{ a.rationale }}</div>
-    {% if a.decision_note %}<div class="muted">Decision: {{ a.decision_note }}</div>{% endif %}
-    {% if a.result %}<div class="muted">Result: {{ a.result }}</div>{% endif %}
+    <p>Rationale: {{ a.rationale }}</p>
+    {% if a.decision_note %}<p>Decision: {{ a.decision_note }}</p>{% endif %}
+    {% if a.result %}<p>Result: {{ a.result }}</p>{% endif %}
     {% if a.status == 'pending_approval' %}
       <form class="row" hx-post="/actions/{{ a.action_id }}/decide" hx-target="{{ target }}">
         <input type="hidden" name="run_id" value="{{ run_id }}">
-        <select name="approver">{% for pid, p in personas.items() %}<option value="{{ pid }}" {% if 'roadmap-approvers' in p.groups %}selected{% endif %}>decide as {{ p.name }}</option>{% endfor %}</select>
+        <input type="hidden" name="scenario" value="{{ scenario|default('happy') }}">
+        <label class="muted">Decide as <select name="approver">{% for pid, p in personas.items() %}<option value="{{ pid }}" {% if 'roadmap-approvers' in p.groups %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label>
         <input type="text" name="note" placeholder="note (e.g. reason)">
-        <button name="decision" value="approve">Approve</button>
-        <button name="decision" value="reject" class="danger">Reject</button>
+        <button name="decision" value="approve" {% if locked %}disabled title="Change Jira first (see the banner above the stepper)"{% endif %}>Approve</button>
+        <button name="decision" value="reject" class="danger" {% if locked %}disabled title="Change Jira first (see the banner above the stepper)"{% endif %}>Reject</button>
+        {% if locked %}<span class="muted">Locked until Jira is changed.</span>{% endif %}
       </form>
     {% endif %}
   </div>

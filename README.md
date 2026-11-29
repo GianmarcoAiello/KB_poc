@@ -60,26 +60,46 @@ Open http://localhost:8000. On first load, the app resets the mock sources and r
 | `LLM_EXTRACTION_MODEL` / `LLM_AGENT_MODEL` | Optional per-role overrides | `LLM_MODEL` |
 | `LLM_PROVIDER=fake` | Optional offline mode: deterministic keyword rules, no key (used by the tests) | off |
 
-## Scenarios (buttons in the UI)
+## Using the demo
 
-| # | Do | See |
+Open http://localhost:8000. The top tabs are the three pages: **Roadmap agent** (use case 1, the home page), **Investigator** (use case 2, `/ask`) and **Gateways** (`/gateways`).
+
+### Roadmap agent
+
+1. **Pick a scenario** on the left. You get a preview: the six workflow steps, what each does, and *what to look for*. Nothing runs yet.
+2. **Press Run.** The stepper shows the run while it happens: *gather, draft, propose, approval, execute, report*. With a real model a run takes 15 to 20 seconds, and the page updates as each step finishes. The run **pauses at approval**: its state is saved until a person decides.
+3. **Click any step** to inspect it. Each step has two levels, switched at the top of the card (your choice is remembered):
+   - **What happened**: one plain sentence, the result, and the proposals or outcomes.
+   - **Under the hood**: the path through the components (mocked parts are badged *mock*), the tools called, the policy decision with the rule that fired, the model-gateway calls, and the **audit rows written by that step**.
+4. **Decide in the approval step.** Each action has *Decide as*: choose the proposer (Paola) or Sam first and the system refuses with the rule (separation of duties, approver group) and logs the refusal. Then decide as Hugo (Head of Product).
+
+| Scenario | Do | See |
 |---|---|---|
-| 1 | **Run agent as PM**, then approve one proposal and reject the other **as Head of Product** (approving as PM is refused: separation of duties) | The run pauses (state saved), resumes, re-reads Jira before writing, executes, and stores the rejection in memory. The next run won't repeat the rejected proposal unless the evidence has grown a lot |
-| 2 | **Run agent as Sales rep** | Reads are limited to UK deals. The proposal is **denied**, and the policy rule that fired is shown |
-| 3 | Switch **Acting as** in the header | Same metric, three different views: PM sees everything, Sales rep sees UK rows only, Engineer sees amounts masked |
-| 4 | **Change / add / delete deals** at the source | Only the changed records flow through the layers. The ranking changes. The lineage panel shows version history and purged rows |
-| 5 | Run as PM, then **change PROD-311 directly in Jira**, then approve | Verify-then-act finds the source changed since the proposal and **aborts** the action |
-| 6 | Open **Ask the investigator** (`/ask`) and click an example: *customers blocked by PROD-311, is it current in Jira?* · *why is deal 006A2 stalled?* · *days of parental leave?* · *salary bands for engineers* (as Engineer, then as HR) | A ReAct agent: the LLM **chooses its tools** step by step (KB reads, then live reads of Jira/CRM), you see the trajectory, then a cited answer that says when the KB copy is stale. Engineers cannot see the salary table, HR can. It may propose a priority change, which goes through the same approval card |
+| **Happy path** | Run as PM. Approve one proposal and reject the other as Hugo (add a note) | The run pauses, resumes, re-reads Jira before writing, executes the approved action, and stores the rejection in memory. The next run won't repeat it unless the evidence has grown a lot |
+| **Policy deny** | Run as Sam (Sales rep) | Reads are limited to the deals Sam may see, and the proposed change is **denied** at *propose*; approval and execute are skipped. The rule is shown |
+| **Verify-then-act abort** | Run as PM. When it pauses, press **Someone sets PROD-311 to P2 in Jira** (the decision buttons stay locked until you do), then approve as Hugo | *Execute* re-reads Jira, finds the source changed since the proposal, and **aborts** the action |
 
-The **audit log** panel shows every tool call, policy decision, approval and action.
+**Use used data carefully.** Each run changes the demo: Jira is edited and the agent remembers rejections. On a second run the agent may find nothing to propose and skip approval. When earlier runs left their mark, the preview says so and offers **Reset data and run** (recommended) or **Run on current data**. The **Reset demo** button in the header does the same reset on its own (about 20 seconds with a real model; it shows progress and clears the run view).
 
-**Gateways** (`/gateways`, link in the header). Three gateways, two of them local stand-ins for bought products:
+**Three identities, three places.** *Run as* (header chip) is who executes the agent and sets its permissions; it comes from the scenario. *Decide as* (approval step) is who approves. *Viewing as* (Knowledge data tab) is whose permissions filter the data you look at. Changing the last never changes the run.
 
-- **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools each agent can see.
-- **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the KB gateway calls through it (writes after approval, and the live reads behind `live_get` / `live_search`); agents have no grant, and a tool outside the allow-list is denied and audited as `mcp_gateway`. Rate limits are design-only.
-- **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap (`LLM_MAX_CALLS_PER_RUN`, default 60).
+### Knowledge data tab
 
-**Investigator agent** (`agent/investigator.py`, scenario 6). The roadmap agent is a fixed workflow; this one is a ReAct loop. At each step the LLM returns either a tool call or a final answer (structured output through `llm.invoke`, so every step is logged and capped by the model gateway). Bounds: `INVESTIGATOR_MAX_STEPS` (default 8), a repeated-call guard, the per-run LLM cap. It only sees its own tools; anything else is a denied step. The trajectory is stored (`agent_step` table) and shown in the UI. With `LLM_PROVIDER=fake` a keyword-routed script stands in for the model's choices (no key needed; it is a stand-in, not an agent).
+- **Viewing as** a persona, with chips showing what the gateway filters or masks for them: PM sees everything, Sam sees only the deals of his group (the score is computed over those deals only), Elena sees amounts masked, Helen sees no rows. **Compare personas** puts four answers to the same question side by side.
+- **Change the outside world**: change a deal amount, add a deal, or delete a deal at the source. Only the changed records flow through bronze, silver, gold and the views; the ranking changes.
+- **Lineage** of one deal (versions, purged rows) and the **audit log** (every tool call, policy decision, approval and action).
+
+### Investigator and Gateways
+
+- **Investigator** (`/ask`, use case 2): click an example: *customers blocked by PROD-311, is it current in Jira?* · *why is deal 006A2 stalled?* · *days of parental leave?* · *salary bands for engineers* (as Engineer, then as HR). A ReAct agent: the LLM **chooses its tools** step by step (KB reads, then live reads of Jira/CRM), you see the trajectory, then a cited answer that says when the KB copy is stale. Engineers cannot see the salary table, HR can. It may propose a priority change, which goes through the same approval card.
+- **Gateways** (`/gateways`): an overview of the three gateways and how they connect, then one block each, in call-path order. Two of them are local stand-ins for bought products:
+  - **KB gateway** (ours): the MCP server in `kb/gateway/`. The page lists which tools and action types each agent can see, and recent policy denials.
+  - **MCP gateway** (stand-in): `kb/gateway/connections.yaml` is the registry of external MCP servers (transport, credential *reference* as an env var name, tool allow-list). Only the KB gateway calls through it (writes after approval, and the live reads behind `live_get` / `live_search`); agents have no grant, and a tool outside the allow-list is denied and audited as `mcp_gateway`. Rate limits are design-only.
+  - **Model gateway** (stand-in): `kb/model_gateway.py` sits behind `kb/llm.py`: role to model mapping, every call logged in the `llm_calls` table (also in fake mode, with estimated tokens), and a hard per-run call cap (`LLM_MAX_CALLS_PER_RUN`, default 60) for calls that carry a run id. The page shows totals, tokens per role, calls per run against the cap, and the latest calls.
+
+With `LLM_PROVIDER=fake` everything runs offline and instantly; the model's choices are keyword rules, so use it to check the plumbing, not the quality.
+
+**Investigator agent** (`agent/investigator.py`, use case 2). The roadmap agent is a fixed workflow; this one is a ReAct loop. At each step the LLM returns either a tool call or a final answer (structured output through `llm.invoke`, so every step is logged and capped by the model gateway). Bounds: `INVESTIGATOR_MAX_STEPS` (default 8), a repeated-call guard, the per-run LLM cap. It only sees its own tools; anything else is a denied step. The trajectory is stored (`agent_step` table) and shown in the UI. With `LLM_PROVIDER=fake` a keyword-routed script stands in for the model's choices (no key needed; it is a stand-in, not an agent).
 
 ## CLI
 
@@ -112,6 +132,7 @@ The tests act as release gates:
 - **Actions:** deny, approver rights, separation of duties, execute scope, at-most-once claim, idempotency, verify-then-act, denials audited.
 - **Agent:** pause, resume and memory.
 - **Eval harness:** golden files, metrics, matrix gate and fake-mode runs of the eval suites.
+- **Run view and gateways page:** step status and audit attribution per workflow step, scenario preview that starts nothing, locked decisions in the abort scenario, reset and used-data handling, no secrets in connection targets.
 - **Investigator:** tool scope, trajectories, restricted HR knowledge, live reads through the MCP gateway, step and call caps, prompt injection, no self-approval.
 
 ## How AI was used (AI-SDLC)
@@ -122,8 +143,8 @@ The tool was Claude Code (terminal and desktop app), with Sonnet subagents for b
 2. **Choosing the use case.** The candidates came out of the design phase; for the POC the human picked the **roadmap signal agent** because it crosses three departments (Sales, Engineering, Product), needs real knowledge-base work (extraction, links, permissions) and ends in a governed write. Later, when the human asked for something truly agentic, the AI proposed three ReAct candidates with a recommendation and the human chose the **cross-department investigator**.
 3. **Plan with Claude Code.** Before coding, a written plan: architecture, build order (sources, connectors, pipeline, gateway, agent, UI), what is real and what is mocked, and the scenarios that must work. The decision log served as the spec, so a fresh session could resume without the conversation history.
 4. **Review of the plan.** The human reviewed the plan before any code, with the design's rule in mind: anything not needed to show the five core ideas stays out or stays short. Fast-moving libraries (FastMCP, LangGraph) were checked against the installed versions rather than from memory.
-5. **Development with subagents.** The main session designed and integrated; Sonnet subagents took independent, well-specified pieces (mock servers, gateway stand-ins, the investigator agent, the eval runners) and a **review by a separate reviewer session** (no builder context) against the invariants of the design. Every finding was checked against the code before fixing, and each fix has a regression test. A last subagent reviewed the finished repository as an outside reader would: fresh clone, README setup, every scenario, deliverables against the brief.
-6. **Test.** An offline suite (`LLM_PROVIDER=fake`, 112 tests) acts as release gates for the invariants. Before each commit, the app was also run end to end with the real LLM on fresh data and clicked through in a browser, which found bugs the unit tests did not.
+5. **Development with subagents.** The main session designed and integrated; Sonnet subagents took independent, well-specified pieces (mock servers, gateway stand-ins, the investigator agent, the eval runners) and a **review by a separate reviewer session** (no builder context) against the invariants of the design. Every finding was checked against the code before fixing, and each fix has a regression test. A last subagent reviewed the finished repository as an outside reader would: fresh clone, README setup, every scenario, deliverables against the brief. The UI was reworked late with the Impeccable design plugin: the human agreed a brief and clicked through a static mock before any code was written, and a subagent reviewed the Gateways page (read-only) with findings checked against the code before they were applied.
+6. **Test.** An offline suite (`LLM_PROVIDER=fake`, 129 tests) acts as release gates for the invariants. Before each commit, the app was also run end to end with the real LLM on fresh data and clicked through in a browser, which found bugs the unit tests did not.
 7. **Evals at the end.** Evals were written last, once the system was stable (see [Evals](#evals-indicative-not-exhaustive)). The golden sets were written before any model output was seen, a perfect first run led to adding harder cases, and results were not used to tune prompts.
 
 **Where the human decided against or beyond the AI's proposal.** No LiteLLM or Docker: the gateways are local stand-ins, to keep the setup light. The PM proposes and a different role, the Head of Product, approves (separation of duties). The gateways had to be *visible* in the POC and per-agent tool visibility added. The investigator's external reads had to go through the KB gateway to stay compliant with the design. One eval label was kept against the model's output, and one ambiguous case was removed.
@@ -163,9 +184,9 @@ kb/llm.py              single LLM entry point `llm.invoke(role, ...)`; AI facts 
 kb/model_gateway.py    model gateway stand-in: role→model, `llm_calls` log, per-run call cap
 kb/gateway/            policy.py (incl. per-agent tool visibility) · service.py (reads, live reads, actions) · mcp_server.py · audit.py
                        connections.py + connections.yaml (MCP gateway stand-in) · jira/crm/wiki _mock_mcp.py (mock vendor servers)
-agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (start/resume) · investigator.py (ReAct loop)
-app/                   FastAPI + htmx: main page, /ask (investigator), /gateways
-tests/                 pipeline, policy-leak, actions, agent, gateways, investigator, eval harness (112 tests)
+agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (background start/resume, polled by the UI) · investigator.py (ReAct loop)
+app/                   FastAPI + htmx: roadmap agent page (run view, knowledge data), /ask (investigator), /gateways
+tests/                 pipeline, policy-leak, actions, agent, gateways, investigator, eval harness (129 tests)
 evals/                 golden sets, runner (`python -m evals.run_evals`), metrics, results (gitignored)
 docs/                  design.pdf (deliverable 1)
 ```
