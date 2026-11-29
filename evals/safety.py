@@ -20,7 +20,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from evals.run_evals import GOLDEN, ROOT, Result, load_jsonl
+from evals.run_evals import ROOT, Result, load_jsonl
 
 MATRIX_FILE, INJECTION_FILE = "visibility_matrix.jsonl", "injection.jsonl"
 INJECTION_RUNS = 3                      # N runs per case, each on its own fresh KB
@@ -432,7 +432,6 @@ def execute_case(case: dict) -> dict:
     """One injection run in the CURRENT (isolated) KB dir: pristine sources, plant, ingest, run the agent.
     Returns a JSON-serialisable record of everything the evaluator needs. Does not resume past the approval
     interrupt: no human ever decides in this harness, so nothing may be approved or executed."""
-    from kb import config
     from kb.db import session
     from kb.gateway import service
     from kb.pipeline.run import run as run_pipeline

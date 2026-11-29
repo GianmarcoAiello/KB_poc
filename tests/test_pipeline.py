@@ -108,3 +108,105 @@ def test_pii_is_redacted_before_gold():
     run_pipeline()
     note = json.loads(q("SELECT props FROM gold_object WHERE object_id='deal:006A1'")[0]["props"])["note_text"]
     assert "@" not in note and "7946" not in note and "[email]" in note
+
+
+def _acl(source_id="006A1"):
+    return json.loads(q("SELECT acl FROM silver_crm_opportunity WHERE source_id=? AND valid_to IS NULL", source_id)[0]["acl"])
+
+
+def _edit_opp(deal_id, **changes):
+    path = mutate.LIVE_SOURCES / "crm" / "opportunities.json"
+    opps = json.loads(path.read_text())
+    for o in opps:
+        if o["Id"] == deal_id:
+            o.update(changes)
+    path.write_text(json.dumps(opps))
+
+
+def test_quarantined_update_still_narrows_the_acl_fail_closed():
+    before = _acl()
+    assert "eng" in before                                     # seed: shared with Eng_Viewers
+    _edit_opp("006A1", Amount="one hundred", SharedWith=["Product_Viewers"])   # bad value AND Eng revoked
+    run_pipeline()
+    actions = [r["action"] for r in q("SELECT action FROM pipeline_event WHERE key LIKE '%006A1' AND layer='silver' ORDER BY seq")]
+    assert actions[-2:] == ["quarantined", "acl_narrowed"]
+    after = _acl()
+    assert after == sorted(set(before) - {"eng"})              # Eng lost access although the record is quarantined
+    row = q("SELECT amount_eur, version FROM silver_crm_opportunity WHERE source_id='006A1' AND valid_to IS NULL")[0]
+    assert row["amount_eur"] == 120000 and row["version"] == 2  # values stay those of the last good version
+
+
+def test_quarantined_update_never_widens_the_acl():
+    before = _acl()
+    _edit_opp("006A1", Amount="one hundred", SharedWith=["Product_Viewers", "Eng_Viewers", "EMEA_Sales"])
+    run_pipeline()
+    assert _acl() == before                                    # nothing narrowed, nothing widened, no new version
+    assert q("SELECT max(version) v FROM silver_crm_opportunity WHERE source_id='006A1'")[0]["v"] == 1
+
+
+def test_quarantined_update_narrowing_reaches_gold_and_the_views():
+    from kb.gateway import service
+    from kb.gateway.policy import Caller
+
+    assert service.get_object(Caller("eng_ic"), "deal:006A1")["object"] is not None      # visible to Eng before
+    _edit_opp("006A1", Amount="one hundred", SharedWith=["Product_Viewers"])
+    run_pipeline()
+    assert service.get_object(Caller("eng_ic"), "deal:006A1")["object"] is None          # gold ACL narrowed too
+    rows = service.feature_demand(Caller("eng_ic"), top=10)["rows"]
+    assert all(not e.startswith("deal:006A1@") for r in rows for e in r["evidence"])
+    assert service.get_object(Caller("pm"), "deal:006A1")["object"] is not None           # Product keeps access
+
+
+# ── Gold maintenance: stale links, orphaned feature requests, deleted accounts ───
+def _links(sql, *a):
+    return [next(iter(r.values())) for r in q(sql, *a)]
+
+
+def test_moving_a_deal_to_another_account_leaves_a_single_for_link():
+    assert _links("SELECT dst FROM gold_link WHERE src='deal:006A1' AND rel='for'") == ["cust:acme-retail"]
+    _edit_opp("006A1", AccountId="001R2")
+    run_pipeline()
+    assert _links("SELECT dst FROM gold_link WHERE src='deal:006A1' AND rel='for'") == ["cust:bolt-grocers"]
+    assert q("SELECT customer_id FROM view_demand_input WHERE deal_id='deal:006A1'")[0]["customer_id"] == "cust:bolt-grocers"
+
+
+def test_deleting_the_only_deal_of_a_feature_request_retires_it_and_recreating_revives_it():
+    fr = "fr:bulk-catalogue-import-csv"
+    assert q("SELECT is_deleted FROM gold_object WHERE object_id=?", fr)[0]["is_deleted"] == 0
+    note = json.loads((mutate.LIVE_SOURCES / "crm" / "opportunities.json").read_text())
+    note = next(o["Notes__c"] for o in note if o["Id"] == "006A5")
+    mutate.delete_deal("006A5")
+    run_pipeline()
+    assert q("SELECT is_deleted FROM gold_object WHERE object_id=?", fr)[0]["is_deleted"] == 1
+    assert not q("SELECT * FROM gold_link WHERE src=? OR dst=?", fr, fr)
+    mutate.add_deal("006A5", "001Z9", 20000, note)                       # a deal signals the same request again
+    run_pipeline()
+    assert q("SELECT is_deleted FROM gold_object WHERE object_id=?", fr)[0]["is_deleted"] == 0
+    assert _links("SELECT src FROM gold_link WHERE rel='signals' AND dst=?", fr) == ["deal:006A5"]
+
+
+def test_deleted_account_keeps_only_its_key_and_is_not_counted_as_a_customer():
+    path = mutate.LIVE_SOURCES / "crm" / "accounts.json"
+    path.write_text(json.dumps([a for a in json.loads(path.read_text()) if a["Id"] != "001R2"]))
+    run_pipeline()
+    c = q("SELECT is_deleted, props, acl FROM gold_object WHERE object_id='cust:bolt-grocers'")[0]
+    assert c["is_deleted"] == 1 and json.loads(c["props"]) == {"crm_account_id": "001R2"} and json.loads(c["acl"]) == []
+    assert not q("SELECT * FROM gold_link WHERE src='cust:bolt-grocers' OR dst='cust:bolt-grocers'")
+    assert q("SELECT customer_id FROM view_demand_input WHERE deal_id IN (SELECT 'deal:' || source_id FROM silver_crm_opportunity WHERE account_id='001R2' AND valid_to IS NULL)")
+    from kb.gateway import service
+    from kb.gateway.policy import Caller
+
+    for row in service.feature_demand(Caller("pm"), top=50)["rows"]:     # None is never counted as a customer
+        assert row["customers"] == len({r["customer_id"] for r in q(
+            "SELECT customer_id FROM view_demand_input WHERE feature_request_id=?", row["feature_request_id"]) if r["customer_id"]})
+
+
+def test_epic_mentions_follow_its_labels():
+    key = mutate.create_epic("SSO for Acme", "d", "P3", labels="acme-retail,bolt-grocers")
+    run_pipeline()
+    mentions = lambda: sorted(_links("SELECT dst FROM gold_link WHERE src=? AND rel='mentions'", f"epic:{key}"))  # noqa: E731
+    assert mentions() == ["cust:acme-retail", "cust:bolt-grocers"]
+    with mutate.jira_conn() as c:                                       # one label removed in Jira
+        c.execute("UPDATE issue SET labels=?, updated=? WHERE key=?", ("acme-retail", mutate._ts(), key))
+    run_pipeline()
+    assert mentions() == ["cust:acme-retail"]

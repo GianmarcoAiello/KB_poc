@@ -27,6 +27,9 @@ from kb.gateway.policy import Caller, visible_tools
 from kb.pipeline.run import run as run_pipeline
 from sources import mutate
 
+if config.LLM_PROVIDER != "fake" and not config.LLM_API_KEY:   # fail at startup, not with a 500 on the first page load
+    raise SystemExit("LLM_API_KEY is not set: fill it in .env, or set LLM_PROVIDER=fake for offline mode (see README)")
+
 app = FastAPI(title="Agent-ready knowledge platform — POC")
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 

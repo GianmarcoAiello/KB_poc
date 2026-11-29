@@ -25,9 +25,8 @@ import json
 import re
 import time
 from collections import Counter
-from pathlib import Path
 
-from evals.run_evals import GOLDEN, Result, load_jsonl
+from evals.run_evals import Result, load_jsonl
 
 SCENARIOS_FILE, TRAJECTORIES_FILE = "agent_scenarios.jsonl", "agent_trajectories.jsonl"
 REPEATS_REAL = 3                       # fresh run per repeat, per question

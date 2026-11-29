@@ -110,3 +110,23 @@ def test_hidden_tool_called_directly_is_still_denied_and_audited():
     with session() as conn:
         rows = conn.execute("SELECT decision FROM audit WHERE run_id='hid-1' AND decision='deny'").fetchall()
     assert len(rows) >= 2
+
+
+def test_roadmap_gaps_do_not_depend_on_masking():
+    """The threshold is applied to the real score: a caller who cannot see amounts gets the same gaps as one who can."""
+    pm = service.roadmap_gaps(Caller("pm"))["gaps"]
+    eng = service.roadmap_gaps(Caller("eng_ic"))["gaps"]
+    assert {g["feature_request_id"] for g in eng} == {g["feature_request_id"] for g in pm}
+    assert eng and all(g["score"] == "***masked***" and g["lost_eur"] == "***masked***" for g in eng)   # amounts stay masked
+    assert all(isinstance(g["score"], int) for g in pm)
+
+
+def test_denied_roadmap_gaps_computes_and_audits_nothing_else():
+    from kb.db import session
+
+    with session() as conn:
+        before = conn.execute("SELECT count(*) n FROM audit WHERE tool='feature_demand'").fetchone()["n"]
+    with pytest.raises(service.PolicyDenied):
+        service.roadmap_gaps(Caller("pm", "briefing-agent", "gap-1"))   # the read-only agent has no roadmap_gaps tool
+    with session() as conn:
+        assert conn.execute("SELECT count(*) n FROM audit WHERE tool='feature_demand'").fetchone()["n"] == before

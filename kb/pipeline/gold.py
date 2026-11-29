@@ -78,6 +78,15 @@ def _existing_customer(conn, account_id) -> str | None:
 def _build_customer(conn, run_id, source_id, changed: set):
     row = current(conn, "silver_crm_account", source_id)
     cid = _existing_customer(conn, source_id) or customer_id(row["name_normalized"])
+    if row["is_deleted"]:
+        # Keep only the key that `_existing_customer` needs (stable id if the account comes back). Nothing else of the
+        # account stays in gold, no ACL grants access to it, and no link may point to or from it any more.
+        lineage = [f"silver_crm_account:{source_id}@v{row['version']}"]
+        upsert_object(conn, run_id, cid, "Customer", {"crm_account_id": source_id}, [], lineage, deleted=True)
+        dropped = drop_links(conn, run_id, dst=cid) + drop_links(conn, run_id, src=cid)
+        # deals that pointed at this customer must be recomputed in the views (their customer_id is gone)
+        changed.update({cid, *(src for src, _rel, _dst in dropped if src.startswith("deal:"))})
+        return
     props = {"name": row["name"], "country": row["country"], "segment": row["segment"], "crm_account_id": source_id}
     if upsert_object(conn, run_id, cid, "Customer", props, loads(row["acl"]),
                      [f"silver_crm_account:{source_id}@v{row['version']}"], deleted=bool(row["is_deleted"])):
@@ -98,16 +107,22 @@ def _build_deal(conn, run_id, source_id, changed: set):
     lineage = [f"silver_crm_opportunity:{source_id}@v{row['version']}"]
     if row["is_deleted"]:
         upsert_object(conn, run_id, did, "Deal", {}, [], lineage, deleted=True)
-        drop_links(conn, run_id, src=did)
-        changed.add(did)
+        dropped = drop_links(conn, run_id, src=did)
+        # the feature requests this deal signalled lose a signal: they may now be orphaned (see apply)
+        changed.update({did, *(dst for _src, rel, dst in dropped if rel == "signals")})
         return
     note = redact_pii(row["note_text"])  # PII never reaches gold, agents or the LLM (raw stays in silver)
     props = {k: row[k] for k in ("amount_eur", "stage", "stage_prob", "is_open", "is_lost")} | {"note_text": note}
     if upsert_object(conn, run_id, did, "Deal", props, loads(row["acl"]), lineage):
         changed.add(did)
     cust = _account_to_customer(conn, row["account_id"])
+    before = {r["dst"] for r in conn.execute("SELECT dst FROM gold_link WHERE src=? AND rel='for'", (did,))}
+    for old in before - {cust}:   # the deal moved to another account (or its account is gone): one `for` link only
+        drop_links(conn, run_id, src=did, rel="for", dst=old)
     if cust:
         set_link(conn, run_id, did, "for", cust, 1.0, "deterministic:account_id", lineage)
+    if before != ({cust} if cust else set()):
+        changed.add(did)          # customer_id in the demand view must be recomputed even if the deal's props did not change
 
     # G2: extract the demand signal (AI fact with provenance)
     signal = llm.extract_demand_signal(conn, note, bool(row["is_lost"]), run_id)
@@ -120,7 +135,7 @@ def _build_deal(conn, run_id, source_id, changed: set):
                  for r in conn.execute("SELECT * FROM gold_object WHERE type='FeatureRequest' AND is_deleted=0")]
     assignment = llm.assign_feature_request(conn, signal["capability"], catalogue, run_id)
     fr_id = assignment["feature_request_id"]
-    if assignment.get("is_new") or not conn.execute("SELECT 1 FROM gold_object WHERE object_id=?", (fr_id,)).fetchone():
+    if assignment.get("is_new") or not conn.execute("SELECT 1 FROM gold_object WHERE object_id=? AND is_deleted=0", (fr_id,)).fetchone():
         upsert_object(conn, run_id, fr_id, "FeatureRequest",
                       {"title": assignment.get("new_title") or signal["capability"]}, FR_ACL,
                       [f"ai_fact:assign_feature_request@{llm.PROMPT_VERSIONS['assign_feature_request']}"])
@@ -143,11 +158,17 @@ def _build_epic(conn, run_id, source_id, changed: set):
              "priority": row["priority"], "labels": loads(row["labels"]), "source_updated": row["source_updated"]}
     if upsert_object(conn, run_id, eid, "Epic", props, loads(row["acl"]), lineage):
         changed.add(eid)
-    # G1 (cross-source): Jira labels that match a customer name -> Epic mentions Customer
-    for label in props["labels"]:
-        for cust in conn.execute("SELECT object_id FROM gold_object WHERE type='Customer' AND is_deleted=0"):
-            if cust["object_id"].startswith(f"cust:{label}"):
-                set_link(conn, run_id, eid, "mentions", cust["object_id"], 0.85, "fuzzy:label~name", lineage)
+    # G1 (cross-source): Jira labels that match a customer name -> Epic mentions Customer.
+    # The set of mentioned customers is recomputed each time: links to customers no longer named are removed.
+    customers = [c["object_id"] for c in conn.execute("SELECT object_id FROM gold_object WHERE type='Customer' AND is_deleted=0")]
+    wanted = {cid for label in props["labels"] for cid in customers if cid.startswith(f"cust:{label}")}
+    stale = [r["dst"] for r in conn.execute("SELECT dst FROM gold_link WHERE src=? AND rel='mentions'", (eid,)) if r["dst"] not in wanted]
+    for dst in stale:
+        drop_links(conn, run_id, src=eid, rel="mentions", dst=dst)
+    if stale:
+        changed.add(eid)
+    for dst in sorted(wanted):
+        set_link(conn, run_id, eid, "mentions", dst, 0.85, "fuzzy:label~name", lineage)
 
 
 def _build_doc(conn, run_id, source_id, changed: set):
@@ -214,6 +235,20 @@ BUILDERS = {
 ORDER = ["silver_crm_account", "silver_jira_issue", "silver_doc", "silver_crm_opportunity"]
 
 
+def _retire_orphaned_feature_requests(conn, run_id: str, changed: set) -> None:
+    """A feature request exists because deals signal it. When the last signalling deal goes (deleted, or its note no
+    longer says it), the request is retired and its links dropped, so it cannot show up as demand or in roadmap gaps.
+    Runs after all builders, so a deal processed later in the same run can still keep it alive."""
+    for fr_id in sorted(c for c in changed if c.startswith("fr:")):
+        obj = conn.execute("SELECT is_deleted FROM gold_object WHERE object_id=?", (fr_id,)).fetchone()
+        if obj is None or obj["is_deleted"]:
+            continue
+        if conn.execute("SELECT 1 FROM gold_link WHERE rel='signals' AND dst=?", (fr_id,)).fetchone():
+            continue
+        upsert_object(conn, run_id, fr_id, "FeatureRequest", {}, [], [f"orphaned_by:{run_id}"], deleted=True)
+        drop_links(conn, run_id, dst=fr_id)
+
+
 def apply(conn, run_id: str, silver_changes: list[tuple[str, str, str]]) -> set[str]:
     """Rebuild the gold objects affected by silver changes. Returns changed object ids."""
     changed: set[str] = set()
@@ -221,6 +256,7 @@ def apply(conn, run_id: str, silver_changes: list[tuple[str, str, str]]) -> set[
         for t, source_id, _op in silver_changes:
             if t == table:
                 BUILDERS[table](conn, run_id, source_id, changed)
+    _retire_orphaned_feature_requests(conn, run_id, changed)
     if changed:
         _link_pass(conn, run_id, changed)
     return changed
