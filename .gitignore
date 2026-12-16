@@ -2,11 +2,9 @@
 *.pdf
 first_idea.txt
 .env
-# working files kept locally, outside the repo: the deliverable is docs/design.pdf; the AI-SDLC write-up lives in the README
 handoff.md
 .claude/
 docs/*
-!docs/design.pdf
 # runtime
 .venv/
 __pycache__/

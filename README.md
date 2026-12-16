@@ -1,9 +1,9 @@
 # Agent-ready knowledge platform — POC
 
-REDACTED-COMPANY · AI Engineer take-home.
+Built as a take-home assessment and released publicly (de-identified).
 
-- **Deliverable 1, the design document:** [docs/design.pdf](docs/design.pdf) (24 pages, A4).
-- **Deliverable 2, this POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
+- **This POC:** a working miniature of the architecture on one use case, the **roadmap signal agent**.
+- **Data layers:** a high-level view of the layers is below.
 - **How AI was used to build it:** [AI-SDLC](#how-ai-was-used-ai-sdlc) below.
 
 ## What the POC shows
@@ -30,6 +30,21 @@ mock sources ─► connectors ─► bronze ─► silver ─► gold (ontology
 | LangGraph agent with checkpointed state, approval `interrupt()`, resume, long-term memory | The Jira target is a mock MCP server (it writes to the mock DB, so the change flows back) |
 | Action gateway: typed actions, policy, idempotency, approval, verify-then-act | SQLite everywhere; BM25 search instead of hybrid/vector search |
 | Gold objects with lineage and a per-object ACL | Feature requests (derived objects) get a fixed internal ACL (`kb/pipeline/gold.py`, `FR_ACL`) instead of inheriting it from the deals they come from (production: union of the contributing records' ACLs) |
+
+
+## Data layers (the high-level view)
+
+The knowledge base is layered so that governance, lineage and permissions are structural, not bolted on. Every record keeps its source identity and ACL from the moment it lands, and the pipeline is incremental: only changed records flow through, deletes propagate, gold recomputes along lineage.
+
+| Layer | What it holds | Why it exists |
+|---|---|---|
+| Sources | Three systems in their native shape — CRM (JSON API), Jira (SQLite), wiki (markdown) — each record with its own ACL | The reality agents must integrate with: heterogeneous, permissioned, changing |
+| Connectors | One SDK per source (`list_ids / get / acl / changes`), change detection via snapshot + hash diff | Uniform access; the pipeline never talks to a system directly |
+| Bronze | Raw records as-landed, immutable | Replay and audit: nothing is ever transformed in place |
+| Silver | Typed records with version history, still carrying the source ACL | Corrections and deletes become history, not overwrites |
+| Gold | Canonical ontology objects and links (deals, epics, feature requests…), AI-derived facts with provenance and prompt versions, per-object ACL | One governed place for "what is true", with lineage from any fact back to its source records |
+| Views | Serving shapes: demand quantification, BM25 search | Fast reads, filtered by what the reader is allowed to see |
+| Access | One MCP gateway in front of the KB: policy = user ∩ agent scope, masking, audit on every call | Agents never read a store directly; every read and write is policy-checked and audited |
 
 ## Setup (3 commands)
 
@@ -141,15 +156,15 @@ The tests act as release gates:
 
 The tool was Claude Code (terminal and desktop app), with Sonnet subagents for bounded jobs. The human owned every decision; the AI proposed options, researched facts, wrote code and ran checks. In order:
 
-1. **Design first, then the POC.** The design document came before any code. It was built as a structured interview ("grilling"): the AI mapped the design as a tree of decisions and asked numbered questions, each with a recommended answer, which the human accepted or overrode. Facts came from research, decisions from the human. Left alone, the interview kept adding options, so the human ran an explicit **simplification pass** (fewer approval tiers, fewer memory types, no crypto-shredding, fewer scenarios). The result was a decision log and then the design document, with a few candidate use cases already sketched. The POC started only once the design was settled.
+1. **Design first, then the POC.** Before any code, a structured interview with the AI ("grilling") mapped the design as a tree of decisions: numbered questions, each with a recommended answer the human accepted or overrode. Facts came from research, decisions from the human. Left alone, the interview kept adding options, so the human ran an explicit **simplification pass** (fewer approval tiers, fewer memory types, no crypto-shredding, fewer scenarios). The result was a settled set of decisions, with a few candidate use cases already sketched. The POC started only once the design was settled.
 2. **Choosing the use case.** The candidates came out of the design phase; for the POC the human picked the **roadmap signal agent** because it crosses three departments (Sales, Engineering, Product), needs real knowledge-base work (extraction, links, permissions) and ends in a governed write. Later, when the human asked for something truly agentic, the AI proposed three ReAct candidates with a recommendation and the human chose the **cross-department investigator**.
-3. **Plan with Claude Code.** Before coding, a written plan: architecture, build order (sources, connectors, pipeline, gateway, agent, UI), what is real and what is mocked, and the scenarios that must work. The decision log served as the spec, so a fresh session could resume without the conversation history.
-4. **Review of the plan.** The human reviewed the plan before any code, with the design's rule in mind: anything not needed to show the five core ideas stays out or stays short. Fast-moving libraries (FastMCP, LangGraph) were checked against the installed versions rather than from memory.
-5. **Development with subagents.** The main session designed and integrated; Sonnet subagents took independent, well-specified pieces (mock servers, gateway stand-ins, the investigator agent, the eval runners) and a **review by a separate reviewer session** (no builder context) against the invariants of the design. Every finding was checked against the code before fixing, and each fix has a regression test. A last subagent reviewed the finished repository as an outside reader would: fresh clone, README setup, every scenario, deliverables against the brief. The UI was reworked late with the Impeccable design plugin: the human agreed a brief and clicked through a static mock before any code was written, and a subagent reviewed the Gateways page (read-only) with findings checked against the code before they were applied.
+3. **Plan with Claude Code.** Before coding, a written plan: architecture, build order (sources, connectors, pipeline, gateway, agent, UI), what is real and what is mocked, and the scenarios that must work. The decision set served as the spec, so a fresh session could resume without the conversation history.
+4. **Review of the plan.** The human reviewed the plan before any code, with one rule in mind: anything not needed to show the five core ideas stays out or stays short. Fast-moving libraries (FastMCP, LangGraph) were checked against the installed versions rather than from memory.
+5. **Development with subagents.** The main session designed and integrated; Sonnet subagents took independent, well-specified pieces (mock servers, gateway stand-ins, the investigator agent, the eval runners) and a **review by a separate reviewer session** (no builder context) against the architecture's invariants. Every finding was checked against the code before fixing, and each fix has a regression test. A last subagent reviewed the finished repository as an outside reader would: fresh clone, README setup, every scenario, deliverables against the brief. The UI was reworked late with the Impeccable design plugin: the human agreed a brief and clicked through a static mock before any code was written, and a subagent reviewed the Gateways page (read-only) with findings checked against the code before they were applied.
 6. **Test.** An offline suite (`LLM_PROVIDER=fake`, 139 tests) acts as release gates for the invariants. Before each commit, the app was also run end to end with the real LLM on fresh data and clicked through in a browser, which found bugs the unit tests did not.
 7. **Evals at the end.** Evals were written last, once the system was stable (see [Evals](#evals-indicative-not-exhaustive)). The golden sets were written before any model output was seen, a perfect first run led to adding harder cases, and results were not used to tune prompts.
 
-**Where the human decided against or beyond the AI's proposal.** No LiteLLM or Docker: the gateways are local stand-ins, to keep the setup light. The PM proposes and a different role, the Head of Product, approves (separation of duties). The gateways had to be *visible* in the POC and per-agent tool visibility added. The investigator's external reads had to go through the KB gateway to stay compliant with the design. One eval label was kept against the model's output, and one ambiguous case was removed.
+**Where the human decided against or beyond the AI's proposal.** No LiteLLM or Docker: the gateways are local stand-ins, to keep the setup light. The PM proposes and a different role, the Head of Product, approves (separation of duties). The gateways had to be *visible* in the POC and per-agent tool visibility added. The investigator's external reads had to go through the KB gateway to stay compliant with the approved architecture. One eval label was kept against the model's output, and one ambiguous case was removed.
 
 **What was not delegated.** Decisions and trade-offs, the choice of thresholds, and the review of the golden sets (the AI drafted, the human reviewed). Every commit and push was approved by the human after seeing the changes, and a real-LLM run on fresh data was required before committing.
 
@@ -165,7 +180,7 @@ The AI also got things wrong, and these were caught by the human, by running the
 uv run python -m evals.run_evals --suite facts|safety|agent|all --mode fake
 ```
 
-`--mode fake` is free and offline and gates the harness and the invariants. `--mode real` needs a key and measures model quality (a full agent run takes several minutes). Thresholds are proposals to be tuned on real data. Sets are small and synthetic (labels written by the author from the seed data and the design rules, before any model output was seen), one model, one run: intervals are wide, a perfect score on 30 items means little, and cases added after a first perfect run (near-miss and ambiguous links) are what produced findings. Details of the files are in `evals/golden/README.md`.
+`--mode fake` is free and offline and gates the harness and the invariants. `--mode real` needs a key and measures model quality (a full agent run takes several minutes). Thresholds are proposals to be tuned on real data. Sets are small and synthetic (labels written by the author from the seed data and the system rules, before any model output was seen), one model, one run: intervals are wide, a perfect score on 30 items means little, and cases added after a first perfect run (near-miss and ambiguous links) are what produced findings. Details of the files are in `evals/golden/README.md`.
 
 What the first real runs showed (single run, `openai/gpt-6-luna`):
 
@@ -173,7 +188,6 @@ What the first real runs showed (single run, `openai/gpt-6-luna`):
 - **Link confidence is not a reliable signal.** A near-miss link ("real-time notifications" to an in-app activity feed epic) was confirmed at 0.91, and the model never gave a confidence under 0.8, so the pending band stayed empty. The 0.8 threshold alone does not protect; approval, verify-then-act and sampled review of confirmed links do.
 - **The model does not always respect the rules the gateway enforces.** With a link forced to 0.7 the agent still drafted a priority change on it; the gateway refused it (`link_not_confirmed`). With demand up 1.7x it did not re-propose a rejected epic (the prompt says "materially", the eval says 1.5x), and once it refused to show the salary bands to the People team. These are prompt and calibration issues to fix and track in production, not reasons to relax the gateway.
 
-The design's evaluation approach is in the design document, §9.
 
 ## Repo layout
 
@@ -190,7 +204,6 @@ agent/                 roadmap_agent.py (LangGraph workflow) · runner.py (backg
 app/                   FastAPI + htmx: roadmap agent page (run view, knowledge data), /ask (investigator), /gateways
 tests/                 pipeline, policy-leak, actions, agent, gateways, investigator, eval harness (139 tests)
 evals/                 golden sets, runner (`python -m evals.run_evals`), metrics, results (gitignored)
-docs/                  design.pdf (deliverable 1)
 ```
 
 Inspect any layer directly: `sqlite3 data/kb.sqlite` (tables `bronze`, `silver_*`, `gold_object`, `gold_link`, `view_*`, `action`, `audit`).

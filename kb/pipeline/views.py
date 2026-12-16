@@ -3,7 +3,7 @@
 `view_demand_input` holds one row per (feature request, deal) with the deal's
 contribution to demand and the deal's ACL. Metrics are aggregated from it at
 query time *after* row filtering, so every persona gets numbers computed only
-from what they are allowed to see (design document §5.2).
+from what they are allowed to see.
 
 Lineage-driven maintenance: each row records the deal version it was computed
 from. When gold reports a changed/deleted deal or feature request, only the

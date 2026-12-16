@@ -8,7 +8,7 @@ web
 
 ## Users
 
-Primary: reviewers of an AI Engineer take-home (REDACTED-COMPANY: Head of AI, Staff engineer, CTO profiles). They meet the POC in two situations: alone and offline, exploring after reading the design document, and together with the author in a dedicated review session where the author narrates. The UI must work in both: self-explanatory when alone, a good support for narration when presented.
+Primary: technical reviewers of an AI engineering POC (engineering-lead profiles). They meet it in two situations: alone and offline, exploring the README and the app, and together with the author in a review session where the author narrates. The UI must work in both: self-explanatory when alone, a good support for narration when presented.
 
 Secondary: the author, who drives the demo live and must be able to answer "what is happening right now?" at every step.
 
@@ -35,13 +35,13 @@ The knowledge base is an ontology plus a governed gateway, not chunk similarity:
 
 - The UI is a thin client over the pipeline, agent runner and gateway: it holds no business logic.
 - Stack stays FastAPI + htmx + Jinja templates, no build step.
-- UI language is English, consistent with the design document and README.
+- UI language is English, consistent with the README.
 - Real: incremental pipeline, LLM extraction, MCP gateway with filtering/masking/audit, checkpointed agent with approval interrupt, action gateway. Mocked: the three sources, identity (self-asserted user), change detection (one method), Jira target, SQLite everywhere.
 - Each step already records structured detail (tools called, denials, action statuses); the audit log records gateway events but is not linked to the step that produced them.
 
 ## Evidence on Hand
 
-- Design document: `docs/design.pdf` (the deliverable). README with the architecture pipeline and the real/mocked table.
+- README with the architecture pipeline, the data layers and the real/mocked table.
 - Agent graph: `agent/roadmap_agent.py`; investigator: `agent/investigator.py`; UI: `app/main.py`, `app/templates/`.
 - No usage analytics or user research exist. Do not invent any.
 
